@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>VibeKey Elements · 优篮子 AU05 的 Mac 菜单栏控制器</title>
+  <meta name="description" content="在 Mac 上为优篮子 AU05 配置按键和旋钮，试按快捷键，控制麦克风与降噪。免费开源，适用于 Apple Silicon。">
+  <meta property="og:title" content="VibeKey Elements — Three keys. One dial.">
+  <meta property="og:description" content="Map your Ulanzi AU05 keys and dial, test shortcuts and control the mic from your Mac menu bar.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://raw.githubusercontent.com/patrick-fu/vibekey-elements/main/docs/images/cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="images/app-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('vibekey.theme') || 'system' } catch {}
+  </script>
+  <script src="site.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+  <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.1 1.1c.1 1.3-.5 2.7-1.3 3.6-.9 1-2.2 1.6-3.4 1.5-.2-1.2.4-2.6 1.2-3.5.8-.9 2.3-1.6 3.5-1.6Zm3.6 16.5c-.4 1-1 2.1-1.7 3.1-.9 1.3-1.8 2.5-3.2 2.5-1.3 0-1.8-.8-3.5-.8s-2.3.8-3.5.8c-1.4.1-2.4-1.3-3.3-2.6-1.9-2.7-3.3-7.7-1.4-11 .9-1.7 2.7-2.8 4.6-2.8 1.4 0 2.7.9 3.6.9.8 0 2.5-1.1 4.2-1 1 .1 2.8.4 4 2.1-.1.1-2.4 1.4-2.4 4.1 0 3.3 2.6 4.7 2.6 4.7Z"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .6A11.6 11.6 0 0 0 8.3 23.2c.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .6Z"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 14.4A9 9 0 0 1 9.6 3.1 9.1 9.1 0 1 0 20.9 14.4Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+  <symbol id="system" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2.5"/><path d="M9 21h6m-3-3v3"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4.2" ry="9.4"/><path d="M3 9h18M3 15h18"/></symbol>
+  <symbol id="turn" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9a8 8 0 1 1 .3 7"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><rect x="1.5" y="4.5" width="21" height="15" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15.5h8"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M7 10a5 5 0 1 1 8-4M9 15V7a1.5 1.5 0 1 1 3 0v5-2a1.5 1.5 0 1 1 3 0v2-1a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 .5v2c0 3-1.7 6.5-6 6.5h-1c-3 0-4.5-1.2-6-3l-3-4a1.6 1.6 0 0 1 2.5-2Z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 12h9m5 0h4M3 18h4m5 0h9"/><circle cx="8.5" cy="6" r="2.2"/><circle cx="14.5" cy="12" r="2.2"/><circle cx="9.5" cy="18" r="2.2"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+</svg>
+<a class="skip" href="#main" data-t="skip">跳到正文</a>
+<header>
+  <div class="bar wrap">
+    <a href="#main" class="brand"><img src="images/app-icon.png" width="38" height="38" alt="">VibeKey Elements</a>
+    <nav><a href="#demo" data-t="demo">在线试按</a><a href="#panel" data-t="panel">菜单栏</a><a href="#start" data-t="start">开始使用</a></nav>
+    <div class="tools">
+      <label class="language"><svg aria-hidden="true"><use href="#globe"/></svg><span id="locale">中文</span>
+        <select id="language" aria-label="Language / 语言 / Langue">
+          <option value="zh">简体中文</option><option value="en">English</option><option value="fr">Français</option>
+        </select>
+      </label>
+      <div id="themes" role="group" aria-label="外观">
+        <button data-mode="system" aria-pressed="true" aria-label="跟随系统"><svg aria-hidden="true"><use href="#system"/></svg></button>
+        <button data-mode="light" aria-pressed="false" aria-label="浅色"><svg aria-hidden="true"><use href="#sun"/></svg></button>
+        <button data-mode="dark" aria-pressed="false" aria-label="深色"><svg aria-hidden="true"><use href="#moon"/></svg></button>
+      </div>
+      <a class="primary mini" href="https://github.com/patrick-fu/vibekey-elements/releases/latest/download/VibeKey-Elements-macOS-arm64.dmg" data-t="get">下载</a>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <h1><span data-t="headline">三颗键，一枚旋钮</span><span class="period" data-t="stop">。</span></h1>
+      <p class="lead" data-t="lead">在 Mac 上为优篮子 AU05 自定义快捷键。<br>从菜单栏改键、开关麦克风、调节降噪。</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/patrick-fu/vibekey-elements/releases/latest/download/VibeKey-Elements-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#apple"/></svg><span data-t="download">下载 Mac 版</span></a>
+        <a class="secondary" href="https://github.com/patrick-fu/vibekey-elements"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
+      </div>
+      <div class="spec"><a href="https://github.com/patrick-fu/vibekey-elements/releases/tag/v1.4.0">v1.4.0</a><i></i>Apple Silicon<i></i>macOS 13+</div>
+      <figure id="demo">
+        <div class="deck" role="group" aria-label="示例映射">
+          <img class="case" src="images/deck.webp" alt="" width="1528" height="544" draggable="false" fetchpriority="high">
+          <button type="button" class="key orange" data-control="0" aria-label="K1"><span>Fn</span><small>K1</small></button>
+          <button type="button" class="key" data-control="1" aria-label="K2">
+            <svg viewBox="0 0 48 38" aria-hidden="true"><path d="M41 6v13a3 3 0 0 1-3 3H7m10-10L7 22l10 10"/></svg><small>K2</small>
+          </button>
+          <button type="button" class="key" data-control="2" aria-label="K3">
+            <svg viewBox="0 0 80 34" aria-hidden="true"><path d="M11 12h10V7a4.5 4.5 0 1 1 4.5 4.5H21v11h4.5a4.5 4.5 0 1 1-4.5 4.5v-4.5H11V27a4.5 4.5 0 1 1-4.5-4.5H11v-11H6.5A4.5 4.5 0 1 1 11 7Z" transform="translate(2) scale(.99)"/><path d="M50 5H74q3 0 3 3v18q0 3-3 3H50L39 17Z M55 12l10 10m-10 0 10-10"/></svg><small>K3</small>
+          </button>
+          <button type="button" data-control="3" class="dial" aria-label="旋钮"><span></span></button>
+          <span class="engraving" aria-hidden="true"><i></i> VIBEKEY <b>ELEMENTS</b></span>
+        </div>
+        <figcaption>
+          <button class="turn" id="left" type="button" aria-label="左旋"><svg aria-hidden="true"><use href="#turn"/></svg></button>
+          <output aria-live="polite" aria-atomic="true" id="feedback">点按、长按或拖动旋钮，试试这组映射</output>
+          <button class="turn" id="right" type="button" aria-label="右旋"><svg aria-hidden="true"><use href="#turn"/></svg></button>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="feature" id="panel">
+    <div class="wrap split">
+      <div class="copy">
+        <h2 data-t="title">在菜单栏里，<br>配好每一颗键。</h2>
+        <div class="modes" role="group" aria-label="面板视图">
+          <button data-view="" aria-pressed="true"><svg aria-hidden="true"><use href="#map"/></svg><span data-t="map">按键映射</span></button>
+          <button data-view="trial" aria-pressed="false"><svg aria-hidden="true"><use href="#hand"/></svg><span data-t="trial">试按</span></button>
+          <button data-view="settings" aria-pressed="false"><svg aria-hidden="true"><use href="#sliders"/></svg><span data-t="settings">设备设置</span></button>
+        </div>
+        <p id="explanation" aria-live="polite">点一下当前动作，选预设、录制快捷键或填入 Shell 命令。比如把中键设为短按回车、长按粘贴，转动旋钮就能上下滚动页面。</p>
+      </div>
+      <div class="screen">
+        <div class="status" aria-hidden="true"><img src="images/status.png" width="20" height="18" alt="">82%</div>
+        <div class="popover"><img id="shot" src="images/zh.webp" width="920" height="996" alt="VibeKey Elements 的按键映射面板" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+  <section class="start wrap" id="start">
+    <h2 data-t="setup">第一次连接 AU05</h2>
+    <ol>
+      <li><h3 data-t="install">安装应用</h3><p data-t="installText">打开 DMG，把 VibeKey Elements 拖到「应用程序」并启动。菜单栏会出现三颗键和旋钮的图标。</p></li>
+      <li><h3 data-t="connect">连接设备</h3><p data-t="connectText">插入 2.4 GHz 接收器，打开 AU05。也可以用 USB 线连接。若显示「等待设备响应」，请先唤醒设备。</p></li>
+      <li><h3 data-t="grant">授权并试按</h3><p data-t="grantText">按提示允许「输入监控」和「辅助功能」。点菜单栏图标，打开「试按」，按一下设备上的键。</p></li>
+    </ol>
+    <a class="primary" href="https://github.com/patrick-fu/vibekey-elements/releases/latest/download/VibeKey-Elements-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#apple"/></svg><span data-t="download">下载 Mac 版</span></a>
+    <p class="note" data-t="note">免费开源 · 已通过 Apple 公证</p>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <span>© 2026 Patrick Fu</span>
+    <a id="guide" href="guide-zh.md" download="VibeKey-guide-zh.md" data-t="guide">命令行指南 (.md)</a>
+    <a href="https://github.com/patrick-fu/vibekey-elements/releases" data-t="notes">版本记录</a>
+    <a href="https://github.com/patrick-fu/vibekey-elements/blob/main/LICENSE">MIT</a>
+    <a href="https://github.com/patrick-fu/vibekey-elements">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
+  </div>
+</footer>
+</body>
+</html>
