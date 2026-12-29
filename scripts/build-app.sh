@@ -25,6 +25,7 @@ rm -rf "$bundle" 2>/dev/null || python3 -c "import shutil, os; os.path.exists('$
 mkdir -p "$bundle/Contents/MacOS"
 mkdir -p "$bundle/Contents/Resources"
 mkdir -p "$bundle/Contents/Frameworks"
+cp Resources/VibeKey.icns Resources/*Template*.png "$bundle/Contents/Resources/"
 
 cp "$binary" "$bundle/Contents/MacOS/VibeKeyElements"
 chmod +x "$bundle/Contents/MacOS/VibeKeyElements"
@@ -53,6 +54,8 @@ cat << 'PLIST' > "$bundle/Contents/Info.plist"
     <string>VibeKeyElements</string>
     <key>CFBundleIdentifier</key>
     <string>com.patrickfu.VibeKeyElements</string>
+    <key>CFBundleIconFile</key>
+    <string>VibeKey.icns</string>
     <key>CFBundleName</key>
     <string>VibeKey Elements</string>
     <key>CFBundleDisplayName</key>
@@ -60,9 +63,9 @@ cat << 'PLIST' > "$bundle/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.3.0</string>
+    <string>1.4.0</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

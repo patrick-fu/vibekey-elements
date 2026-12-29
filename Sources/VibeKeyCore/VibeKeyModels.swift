@@ -85,6 +85,11 @@ public struct VibeKeyBatteryStatus: Equatable, Codable, Sendable {
 
 public struct VibeKeyDeviceInfoSnapshot: Equatable, Sendable {
     public var isConnected: Bool
+    public var receiverOnly: Bool {
+        isConnected && isDeviceOn == nil && battery == nil && firmwareVersion == nil
+            && micEnabled == nil && micNoiseReduction == nil && standbyTimeSeconds == nil && sleepTimeSeconds == nil
+    }
+
     public var firmwareVersion: String?
     public var serialNumber: String?
     public var battery: VibeKeyBatteryStatus?

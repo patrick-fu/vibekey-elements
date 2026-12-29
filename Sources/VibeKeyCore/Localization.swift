@@ -324,6 +324,53 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case recorderCancelled
     case recorderUnsupported
 
+    case receiverOnly
+    case waitingForDevice
+    case panelSettings
+    case back
+    case testInput
+    case endTest
+    case testInstructions
+    case testRelease
+    case hold
+    case singleTap
+    case configure
+    case ignoreLong
+    case ignoreLongShort
+    case noLong
+    case pressHelp
+    case recordAction
+    case shellAction
+    case shellHelp
+    case turnKnob
+    case turnLeft
+    case turnRight
+    case keyTop
+    case keyMiddle
+    case keyBottom
+    case pressKnob
+    case audio
+    case noise
+    case noiseOff
+    case noiseLow
+    case noiseMid
+    case noiseHigh
+    case resetKeyWarning
+    case resetDeviceWarning
+    case rebootWarning
+    case writeError
+    case reading
+    case unconfirmed
+    case ledAutomatic
+    case lastSent
+    case keyReturn
+    case keyDelete
+    case wheelUp
+    case wheelDown
+    case useFn
+    case inputHint
+    case confirmOK
+
     // Settings panel chrome
     case panelSubtitle
     case panelDetecting

@@ -79,7 +79,7 @@ public struct VibeKeyDevicePresentation: Equatable, Sendable {
         let device = strings[.deviceName]
 
         // 1. Status bar item
-        if !snapshot.isConnected || isLocalPowerSaving {
+        if !snapshot.isConnected || snapshot.receiverOnly || isLocalPowerSaving {
             self.statusItemSymbolName = "dial.medium"
         } else {
             self.statusItemSymbolName = "dial.medium.fill"
@@ -89,6 +89,10 @@ public struct VibeKeyDevicePresentation: Equatable, Sendable {
             self.statusItemText = ""
             self.statusItemIsMuted = false
             self.statusItemToolTip = "\(device) (\(strings[.stateNotConnected]))"
+        } else if snapshot.receiverOnly {
+            self.statusItemText = ""
+            self.statusItemIsMuted = true
+            self.statusItemToolTip = strings[.waitingForDevice]
         } else if snapshot.isDeviceOn == false {
             self.statusItemText = " OFF"
             self.statusItemIsMuted = true
@@ -114,7 +118,11 @@ public struct VibeKeyDevicePresentation: Equatable, Sendable {
         }
 
         // 2. Popover header
-        if snapshot.isConnected {
+        if snapshot.receiverOnly {
+            self.panelStatusText = device + " · " + strings[.receiverOnly]
+            self.panelStatusTone = .inactive
+            self.panelHardwareInfoText = strings[.waitingForDevice]
+        } else if snapshot.isConnected {
             let batteryText: String
             if let battery = snapshot.battery {
                 let charging = battery.isCharging ? " ⚡(\(strings[.charging]))" : ""
@@ -155,6 +163,8 @@ public struct VibeKeyDevicePresentation: Equatable, Sendable {
         // 3. Context menu header
         if !snapshot.isConnected {
             self.menuStatusTitle = "\(device) (\(strings[.stateOffline]))"
+        } else if snapshot.receiverOnly {
+            self.menuStatusTitle = device + " · " + strings[.receiverOnly]
         } else if snapshot.isDeviceOn == false {
             self.menuStatusTitle = "\(device) (\(strings[.stateConnected]) · \(strings[.stateDeviceOff]))"
         } else {

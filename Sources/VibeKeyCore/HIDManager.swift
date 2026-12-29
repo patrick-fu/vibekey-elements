@@ -2,6 +2,7 @@ import Foundation
 import IOKit
 import IOKit.hid
 import OSLog
+import os.lock
 
 public enum VibeKeyHIDError: Error, Equatable, LocalizedError {
     case deviceNotConnected
@@ -41,6 +42,8 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
     private var onlineGeneration: UInt64 = 0
     private var deviceSessionGeneration: UInt64 = 0
     private var isHostSleeping = false
+    private let writeGeneration = OSAllocatedUnfairLock(initialState: UInt64(0))
+    private var inputGeneration: UInt64 = 0
 
     // Persistent heap buffers for IOHID input report callbacks
     private var inputReportBuffer: UnsafeMutablePointer<UInt8>?
@@ -96,6 +99,8 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         }
         guard isStarted else { return }
         isStarted = false
+        invalidateDeviceWrites()
+        deviceSessionGeneration &+= 1
         stopTimers()
 
         if let device = connectedDevice {
@@ -134,6 +139,7 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
             return
         }
         guard !isPowerSaving else { return }
+        invalidateDeviceWrites()
         isPowerSaving = true
         powerSavingReason = reason
         currentSnapshot.isStandby = isStandby
@@ -392,6 +398,7 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         }
 
         guard let current = connectedDevice, current === device else { return }
+        invalidateDeviceWrites()
         stopTimers()
         detachInputDevice(device)
         connectedDevice = nil
@@ -535,7 +542,12 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
             // transitions. Receipt proves the dongle is attached even when the
             // wireless device itself is off.
             currentSnapshot.isConnected = true
+            let wasOff = currentSnapshot.isDeviceOn == false || currentSnapshot.receiverOnly
             currentSnapshot.isDeviceOn = isActive
+            if !isActive {
+                invalidateDeviceWrites()
+                DeviceSetting.reset.invalidateReadback(in: &currentSnapshot)
+            }
             onDeviceInfoUpdated?(currentSnapshot)
             guard isActive else {
                 powerLogger.info("Device powered off; dongle remains connected.")
@@ -545,6 +557,8 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
             powerLogger.info("Device active notice received.")
             if isPowerSaving {
                 resumeFromPowerSaving(reason: "DeviceActiveNotice")
+            } else if wasOff {
+                refreshDeviceInfo()
             }
         case .powerOn:
             eventLogger?.log("device.powerOn")
@@ -562,14 +576,22 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         let hasExplicitID = (reportID == UInt32(VibeKeyDeviceInfo.reportID))
         guard let plaintext = try? TEACodec.decryptInputReport(bytes, hasReportID: hasExplicitID) else { return }
 
+        let sessionGeneration = deviceSessionGeneration
         // 1. Check for physical events (K1, K2, K3, Knob)
         if let event = VibeKeyParser.parseDeviceEvent(plaintext: plaintext) {
             if case let .key(control, phase) = event {
-                let sessionGeneration = self.deviceSessionGeneration
+                let generation = inputGeneration
                 DispatchQueue.main.async {
+                    guard generation == self.inputGeneration else { return }
                     guard self.connectedDevice != nil,
                           self.deviceSessionGeneration == sessionGeneration,
                           !self.isHostSleeping else { return }
+                    let needsRefresh = self.currentSnapshot.receiverOnly || self.currentSnapshot.isDeviceOn == false
+                    if needsRefresh {
+                        self.currentSnapshot.isDeviceOn = true
+                        self.onDeviceInfoUpdated?(self.currentSnapshot)
+                        if !self.isPowerSaving { self.refreshDeviceInfo() }
+                    }
                     self.lastActivityTime = Date()
                     if self.isPowerSaving {
                         powerLogger.info("Physical input detected (\(control.rawValue, privacy: .public)) while in standby. Resuming.")
@@ -584,6 +606,7 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         // 2. Check for firmware version response (0x01, 0x04, 0x04)
         if let version = VibeKeyParser.parseFirmwareVersion(plaintext: plaintext) {
             DispatchQueue.main.async {
+                guard self.deviceSessionGeneration == sessionGeneration else { return }
                 self.currentSnapshot.firmwareVersion = version
                 self.onDeviceInfoUpdated?(self.currentSnapshot)
             }
@@ -596,6 +619,7 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
             let fullSN = snChunks.keys.sorted().compactMap { self.snChunks[$0] }.joined()
             if !fullSN.isEmpty {
                 DispatchQueue.main.async {
+                    guard self.deviceSessionGeneration == sessionGeneration else { return }
                     self.currentSnapshot.serialNumber = fullSN
                     self.onDeviceInfoUpdated?(self.currentSnapshot)
                 }
@@ -606,6 +630,7 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         // 4. Check for device notices (0x0B)
         if let notice = VibeKeyParser.parseDeviceNotice(plaintext: plaintext) {
             DispatchQueue.main.async {
+                guard self.deviceSessionGeneration == sessionGeneration else { return }
                 self.applyDeviceNotice(notice)
             }
             return
@@ -614,6 +639,9 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         // 5. Check for power / battery responses
         if let powerResp = VibeKeyParser.parsePowerResponse(plaintext: plaintext) {
             DispatchQueue.main.async {
+                guard self.deviceSessionGeneration == sessionGeneration else { return }
+                guard self.currentSnapshot.isDeviceOn != false else { return }
+                self.currentSnapshot.isDeviceOn = true
                 switch powerResp {
                 case let .battery(status):
                     self.currentSnapshot.battery = status
@@ -704,105 +732,65 @@ public final class VibeKeyHIDManager: @unchecked Sendable {
         }
     }
 
-    public func setNoiseReduction(level: UInt8) {
-        guard let rep = try? VibeKeyPacketBuilder.setNoiseReductionReport(level: level) else { return }
-        try? sendCommand(rep)
+    public func discardQueuedInput() {
+        inputGeneration &+= 1
     }
 
-    public func setMicrophoneEnabled(_ enabled: Bool) {
-        guard let rep = try? VibeKeyPacketBuilder.setMicrophoneEnableReport(enabled: enabled) else { return }
-        try? sendCommand(rep)
+    private func invalidateDeviceWrites() {
+        writeGeneration.withLock { $0 &+= 1 }
     }
 
-    public func setLEDMode(_ mode: LEDMode) {
-        if mode == .auto {
-            guard let rep = try? VibeKeyPacketBuilder.resetLEDReport() else { return }
-            try? sendCommand(rep)
-        } else {
-            guard let rep = try? VibeKeyPacketBuilder.setLEDReport(channel: 0, mode: mode, brightness: 100) else { return }
-            try? sendCommand(rep)
+    public func submit(_ setting: DeviceSetting, completion: @escaping (Bool) -> Void) {
+        guard let device = connectedDevice, currentSnapshot.isDeviceOn != false, !currentSnapshot.receiverOnly,
+              !isPowerSaving, !isHostSleeping, let reports = try? setting.reports() else {
+            completion(false)
+            return
+        }
+
+        let generation = writeGeneration.withLock { $0 }
+        ioQueue.async {
+            var sent = true
+            for (index, report) in reports.enumerated() {
+                if index != 0 { usleep(25_000) }
+                guard self.writeGeneration.withLock({ $0 == generation }),
+                      (try? self.sendReportSync(report, to: device)) != nil else {
+                    sent = false
+                    break
+                }
+            }
+            let success = sent
+            DispatchQueue.main.async {
+                guard self.writeGeneration.withLock({ $0 == generation }), self.connectedDevice === device else {
+                    completion(false)
+                    return
+                }
+                if success || setting == .reset {
+                    setting.invalidateReadback(in: &self.currentSnapshot)
+                    self.onDeviceInfoUpdated?(self.currentSnapshot)
+                }
+                completion(success)
+                if setting != .reboot { self.refreshDeviceInfo() }
+            }
         }
     }
+
+    private func sendSetting(_ setting: DeviceSetting) {
+        guard let report = try? setting.reports().first else { return }
+        try? sendCommand(report)
+    }
+
+    public func setNoiseReduction(level: UInt8) { sendSetting(.noiseReduction(level)) }
+    public func setMicrophoneEnabled(_ enabled: Bool) { sendSetting(.microphone(enabled)) }
+    public func setLEDMode(_ mode: LEDMode) { sendSetting(.led(mode)) }
 
     public func setStandbyTimeout(seconds: UInt32) {
-        self.standbyTimeoutSeconds = TimeInterval(seconds)
-        guard let rep = try? VibeKeyPacketBuilder.setStandbyTimeoutReport(seconds: seconds) else { return }
-        try? sendCommand(rep)
+        standbyTimeoutSeconds = TimeInterval(seconds)
+        sendSetting(.standby(seconds))
     }
 
-    public func setSleepTimeout(seconds: UInt32) {
-        guard let rep = try? VibeKeyPacketBuilder.setSleepTimeoutReport(seconds: seconds) else { return }
-        try? sendCommand(rep)
-    }
-
-    public func rebootDevice() {
-        guard let device = connectedDevice else { return }
-        ioQueue.async { [weak self] in
-            guard let self = self else { return }
-            if let rep = try? VibeKeyPacketBuilder.rebootReport() {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-        }
-    }
-
-    public func resetHardwareDefaults() {
-        guard let device = connectedDevice else { return }
-        ioQueue.async { [weak self] in
-            guard let self = self else { return }
-            // 1. Reset Hooks & Audio system mode
-            if let rep = try? VibeKeyPacketBuilder.setHooksModeReport(enabled: false) {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-            if let rep = try? VibeKeyPacketBuilder.setAudioButtonSystemModeReport(enabled: false) {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-
-            // 2. Reset LED to hardware auto (mode 2)
-            if let rep = try? VibeKeyPacketBuilder.resetLEDReport() {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-
-            // 3. Reset Mic NR to 0 (off)
-            if let rep = try? VibeKeyPacketBuilder.setNoiseReductionReport(level: 0) {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-
-            // 4. Reset Mic Enable to true
-            if let rep = try? VibeKeyPacketBuilder.setMicrophoneEnableReport(enabled: true) {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-
-            // 5. Reset Standby to factory 300s
-            if let rep = try? VibeKeyPacketBuilder.setStandbyTimeoutReport(seconds: 300) {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-
-            // 6. Reset Sleep to factory 3600s
-            if let rep = try? VibeKeyPacketBuilder.setSleepTimeoutReport(seconds: 3600) {
-                _ = try? self.sendReportSync(rep, to: device)
-            }
-            usleep(25_000)
-
-            // 7. Software online reaffirmation & initial heartbeat
-            if let onlineRep = try? VibeKeyPacketBuilder.softwareOnlineReport(true) {
-                _ = try? self.sendReportSync(onlineRep, to: device)
-            }
-            usleep(25_000)
-            if let hbRep = try? VibeKeyPacketBuilder.heartbeatReport() {
-                _ = try? self.sendReportSync(hbRep, to: device)
-            }
-
-            DispatchQueue.main.async {
-                self.refreshDeviceInfo()
-            }
-        }
-    }
+    public func setSleepTimeout(seconds: UInt32) { sendSetting(.sleep(seconds)) }
+    public func rebootDevice() { submit(.reboot) { _ in } }
+    public func resetHardwareDefaults() { submit(.reset) { _ in } }
 
     public func queryBattery() {
         guard !isPowerSaving,

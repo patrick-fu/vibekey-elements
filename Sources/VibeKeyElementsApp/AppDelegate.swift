@@ -15,9 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
 
     private var updaterController: SPUStandardUpdaterController?
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
+    private let popover = NSPopover()
     private var settingsVC: SettingsViewController?
     private var flashTimer: Timer?
+    private var statusUpdateScheduled = false
     private var workspaceObservers: [NSObjectProtocol] = []
     private var isHIDRecoveryWaiting = false
     private var isHostSuspended = false
@@ -222,17 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         }
     }
 
-    private func resetKeyMappings() {
-        config = config.resettingKeyMappingsToDefaults()
-        saveConfiguration()
-        settingsVC?.updateState(config: config, snapshot: currentSnapshot)
-    }
-
-    private func resetHardwareDefaults() {
-        config = config.resettingHardwareSettingsToDefaults()
-        saveConfiguration()
-        VibeKeyHIDManager.shared.resetHardwareDefaults()
-        settingsVC?.updateState(config: config, snapshot: currentSnapshot)
+    private func cancelInputs() {
+        VibeKeyHIDManager.shared.discardQueuedInput()
+        inputDispatcher.cancelAll()
+        ActionPerformer.releaseAllHolds()
     }
 
     private func setupStatusItem() {
@@ -241,35 +235,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         item.button?.action = #selector(handleStatusItemClicked(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         self.statusItem = item
-        // NSStatusItem is not yet through its initial layout pass; synchronous
-        // title/image mutation here triggers AppKit layout recursion warnings.
+        scheduleStatusUpdate()
+    }
+
+    private func scheduleStatusUpdate() {
+        guard !statusUpdateScheduled else { return }
+        statusUpdateScheduled = true
         DispatchQueue.main.async { [weak self] in
-            self?.updateStatusItemDisplay()
+            guard let self else { return }
+            self.statusUpdateScheduled = false
+            if self.flashTimer?.isValid != true { self.updateStatusItemDisplay() }
         }
     }
 
     private func setupPopover() {
-        let pop = NSPopover()
-        pop.behavior = .transient
-        pop.animates = true
-
+        popover.behavior = .transient
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let vc = SettingsViewController(config: config, snapshot: currentSnapshot, strings: strings)
         vc.onConfigurationChanged = { [weak self] newConfig in
             guard let self = self else { return }
+            self.cancelInputs()
             self.config = newConfig
             self.saveConfiguration()
         }
         vc.onRefreshRequested = {
             VibeKeyHIDManager.shared.refreshDeviceInfo()
         }
-        vc.onResetKeysRequested = { [weak self] in
-            self?.resetKeyMappings()
-        }
-        vc.onResetHardwareRequested = { [weak self] in
-            self?.resetHardwareDefaults()
-        }
-        vc.onRebootRequested = {
-            VibeKeyHIDManager.shared.rebootDevice()
+        vc.onTestChanged = { [weak self] in self?.cancelInputs() }
+        vc.onSubmit = { setting, completion in
+            VibeKeyHIDManager.shared.submit(setting, completion: completion)
         }
         vc.onPermissionsUpdated = { [weak self] reports in
             guard let self else { return }
@@ -289,17 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
             NSApplication.shared.terminate(nil)
         }
 
-        pop.contentViewController = vc
-        self.popover = pop
-        self.settingsVC = vc
-
-        // Setting popover size immediately after installing a newly loaded
-        // content view can force layout during AppKit's initial layout pass.
-        DispatchQueue.main.async { [weak self] in
-            guard let popover = self?.popover else { return }
-            _ = vc.view
-            popover.contentSize = vc.preferredContentSize
-        }
+        settingsVC = vc
     }
 
     @objc private func handleStatusItemClicked(_ sender: NSStatusBarButton) {
@@ -309,7 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
             return
         }
 
-        guard let button = statusItem?.button, let popover = popover else { return }
+        guard let button = statusItem?.button else { return }
         if popover.isShown {
             popover.performClose(sender)
         } else {
@@ -321,10 +305,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     }
 
     private func showPopover(relativeTo button: NSStatusBarButton) {
-        guard let popover, let settingsVC else { return }
-        _ = settingsVC.view
-        popover.contentSize = settingsVC.preferredContentSize
+        guard let settingsVC else { return }
         settingsVC.updateState(config: config, snapshot: currentSnapshot)
+        if popover.contentViewController == nil {
+            _ = settingsVC.view
+            popover.contentViewController = settingsVC
+        } else {
+            settingsVC.showHome()
+        }
+        popover.contentSize = settingsVC.preferredContentSize
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
@@ -392,33 +381,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         keysParent.submenu = keysMenu
         menu.addItem(keysParent)
 
-        // 4. Noise Reduction with explicit Checkmarks
+        if settingsVC?.canSubmit == true {
+            addDeviceMenuItems(to: menu)
+        }
+
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(NSMenuItem(title: strings[.menuQuitApp], action: #selector(handleQuit), keyEquivalent: "q"))
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+    }
+
+    private func addDeviceMenuItems(to menu: NSMenu) {
         let nrMenu = NSMenu()
         for option in VibeKeyHardwareOptions.noiseReductionLevels {
             let item = NSMenuItem(title: strings[option.shortTitleKey], action: #selector(handleSetNR(_:)), keyEquivalent: "")
             item.tag = Int(option.level)
-            item.state = (config.micNoiseReduction == option.level) ? .on : .off
+            item.state = (currentSnapshot.micNoiseReduction == option.level) ? .on : .off
             nrMenu.addItem(item)
         }
         let nrParent = NSMenuItem(title: strings[.menuNoiseReduction], action: nil, keyEquivalent: "")
         nrParent.submenu = nrMenu
-        menu.addItem(nrParent)
+        if currentSnapshot.micEnabled != false { menu.addItem(nrParent) }
 
         // 5. Mic Enable
         let micMenu = NSMenu()
         let micOnItem = NSMenuItem(title: strings[.micShortOnDefault], action: #selector(handleSetMicEnableMenu(_:)), keyEquivalent: "")
         micOnItem.tag = 1
-        micOnItem.state = config.micEnabled ? .on : .off
+        micOnItem.state = currentSnapshot.micEnabled == true ? .on : .off
         micMenu.addItem(micOnItem)
 
         let micOffItem = NSMenuItem(title: strings[.micShortOff], action: #selector(handleSetMicEnableMenu(_:)), keyEquivalent: "")
         micOffItem.tag = 0
-        micOffItem.state = !config.micEnabled ? .on : .off
+        micOffItem.state = currentSnapshot.micEnabled == false ? .on : .off
         micMenu.addItem(micOffItem)
 
         let micParent = NSMenuItem(title: strings[.menuMicrophone], action: nil, keyEquivalent: "")
         micParent.submenu = micMenu
-        menu.addItem(micParent)
+        if currentSnapshot.micEnabled != nil { menu.addItem(micParent) }
 
         // 6. LED Illumination
         let ledMenu = NSMenu()
@@ -431,16 +429,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         let ledParent = NSMenuItem(title: strings[.menuLEDMode], action: nil, keyEquivalent: "")
         ledParent.submenu = ledMenu
         menu.addItem(ledParent)
-
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: strings[.buttonFactoryReset], action: #selector(handleResetHardwareFromMenu), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: strings[.buttonResetKeys], action: #selector(handleResetKeysFromMenu), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: strings[.buttonReboot], action: #selector(handleRebootFromMenu), keyEquivalent: ""))
-
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: strings[.menuQuitApp], action: #selector(handleQuit), keyEquivalent: "q"))
-
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
     }
 
     @objc private func handleOpenPopover() {
@@ -451,45 +439,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
 
     @objc private func handleMenuSetKeyAction(_ sender: NSMenuItem) {
         guard let (control, preset) = sender.representedObject as? (InputControl, PresetAction) else { return }
+        cancelInputs()
         config.setAction(preset.actionConfig, for: control)
         saveConfiguration()
         settingsVC?.updateState(config: config, snapshot: currentSnapshot)
     }
 
     @objc private func handleSetNR(_ sender: NSMenuItem) {
-        let level = UInt8(sender.tag)
-        config.micNoiseReduction = level
-        saveConfiguration()
-        VibeKeyHIDManager.shared.setNoiseReduction(level: level)
-        settingsVC?.updateState(config: config, snapshot: currentSnapshot)
+        settingsVC?.submit(.noiseReduction(UInt8(sender.tag)))
     }
 
     @objc private func handleSetMicEnableMenu(_ sender: NSMenuItem) {
-        let enabled = (sender.tag == 1)
-        config.micEnabled = enabled
-        saveConfiguration()
-        VibeKeyHIDManager.shared.setMicrophoneEnabled(enabled)
-        settingsVC?.updateState(config: config, snapshot: currentSnapshot)
+        settingsVC?.submit(.microphone(sender.tag == 1))
     }
 
     @objc private func handleSetLED(_ sender: NSMenuItem) {
         guard let mode = sender.representedObject as? LEDMode else { return }
-        config.ledMode = mode
-        saveConfiguration()
-        VibeKeyHIDManager.shared.setLEDMode(mode)
-        settingsVC?.updateState(config: config, snapshot: currentSnapshot)
-    }
-
-    @objc private func handleResetHardwareFromMenu() {
-        resetHardwareDefaults()
-    }
-
-    @objc private func handleResetKeysFromMenu() {
-        resetKeyMappings()
-    }
-
-    @objc private func handleRebootFromMenu() {
-        VibeKeyHIDManager.shared.rebootDevice()
+        settingsVC?.submit(.led(mode))
     }
 
     @objc private func handleCheckForUpdates() {
@@ -505,9 +471,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
             strings: strings
         )
 
-        // 1. Native SF Symbol template icon with standard spacing
-        if let icon = NSImage(systemSymbolName: presentation.statusItemSymbolName, accessibilityDescription: "VibeKey") {
+        let online = currentSnapshot.isConnected && !currentSnapshot.receiverOnly
+            && currentSnapshot.isDeviceOn != false && !VibeKeyHIDManager.shared.isPowerSaving
+        if let icon = NSImage(named: online ? "VibeKeyTemplate" : "VibeKeyOfflineTemplate")
+            ?? NSImage(systemSymbolName: presentation.statusItemSymbolName, accessibilityDescription: "VibeKey") {
             icon.isTemplate = true
+            icon.accessibilityDescription = "VibeKey"
+            button.setAccessibilityLabel("VibeKey")
             button.image = icon
             button.imagePosition = .imageLeft
         }
@@ -558,55 +528,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     }
 
     private func setupHIDListeners() {
-        VibeKeyHIDManager.shared.onDeviceConnected = { [weak self] in
-            Self.onMain {
-                guard let self else { return }
-                self.currentSnapshot.isConnected = true
-                self.updateStatusItemDisplay()
-                self.settingsVC?.updateState(config: self.config, snapshot: self.currentSnapshot)
-            }
-        }
-
-        VibeKeyHIDManager.shared.onDeviceDisconnected = { [weak self] in
-            Self.onMain {
-                guard let self else { return }
-                self.inputDispatcher.cancelAll()
-                ActionPerformer.releaseAllHolds()
-                self.currentSnapshot = VibeKeyDeviceInfoSnapshot(isConnected: false)
-                self.updateStatusItemDisplay()
-                self.settingsVC?.updateState(config: self.config, snapshot: self.currentSnapshot)
-            }
-        }
-
-        VibeKeyHIDManager.shared.onPowerSavingChanged = { [weak self] _ in
-            Self.onMain {
-                guard let self else { return }
-                // Snapshot standby is the hardware display state; menu chrome tracks
-                // the manager's local offline-handoff state separately.
-                self.updateStatusItemDisplay()
-                self.settingsVC?.updateState(config: self.config, snapshot: self.currentSnapshot)
-            }
-        }
-
         VibeKeyHIDManager.shared.onDeviceInfoUpdated = { [weak self] snapshot in
             Self.onMain {
                 guard let self else { return }
-                if snapshot.isDeviceOn == false {
-                    self.inputDispatcher.cancelAll()
-                    ActionPerformer.releaseAllHolds()
-                }
+                if !snapshot.isConnected || snapshot.isDeviceOn == false { self.cancelInputs() }
                 self.currentSnapshot = snapshot
-                self.updateStatusItemDisplay()
-                self.settingsVC?.updateState(config: self.config, snapshot: self.currentSnapshot)
-            }
-        }
-
-        VibeKeyHIDManager.shared.onBatteryUpdated = { [weak self] battery in
-            Self.onMain {
-                guard let self else { return }
-                self.currentSnapshot.battery = battery
-                self.updateStatusItemDisplay()
-                self.settingsVC?.updateState(config: self.config, snapshot: self.currentSnapshot)
+                self.scheduleStatusUpdate()
+                self.settingsVC?.updateState(config: self.config, snapshot: snapshot)
             }
         }
 
@@ -614,7 +542,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
             Self.onMain {
                 guard let self else { return }
                 guard !self.isHostSuspended, self.currentSnapshot.isConnected else { return }
-                self.inputDispatcher.handle(control: control, phase: phase, configuration: self.config)
+                if let panel = self.settingsVC, panel.isTesting {
+                    panel.tryPress(control, phase)
+                } else {
+                    self.inputDispatcher.handle(control: control, phase: phase, configuration: self.config)
+                }
             }
         }
     }

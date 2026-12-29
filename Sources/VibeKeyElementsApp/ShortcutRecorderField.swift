@@ -88,6 +88,7 @@ final class ShortcutRecorderField: NSButton {
         isRecording = false
         updateTitle(shortcut.display)
         onRecorded?(shortcut.actionConfig)
+        window?.makeFirstResponder(nil)
     }
 
     private func updateTitle(_ text: String) {

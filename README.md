@@ -26,13 +26,13 @@ It provides complete control over hardware lighting, audio noise reduction, stan
 - **Hardware-Native Cryptography**: Implements the 32-round Tiny Encryption Algorithm (TEA) over USB HID (Report ID `0x55`, 64 bytes).
 - **Zero Proprietary Dependencies**: Completely free of closed-source vendor dynamic libraries (`.dylib`), ensuring total transparency, safety, and instant startup.
 
-### 2. Native Settings Popover & Status Bar Dashboard
-- **Persistent Settings Panel**: Left-clicking the status bar item opens a native AppKit Popover that **stays open during option adjustments**, eliminating sudden window dismissals.
-- **Explicit Checkmark States**: Clear selection checkmarks for every input mapping, noise reduction level, and LED mode across both the popover and right-click context menu.
-- **Comprehensive Hardware Insights**: Live presentation of firmware version, hardware serial number (SN), exact battery percentage, voltage (mV), and dynamic charging indicator (⚡).
-- **Dongle-Aware Power State**: Shows when the wireless unit is powered off while the 2.4G receiver stays connected.
-- **Millisecond Key Flash**: Instant visual feedback in the menu bar (`[K1]`, `[◀]`, `[●]`, etc.) upon physical clicks or knob rotations.
-- **One-Click Permission Check**: Verifies the two permissions the app actually needs—Input Monitoring and Accessibility—and walks through each missing permission with a system prompt and its matching System Settings pane. Status refreshes during approval, then HID recovery starts automatically.
+### 2. Map and test controls from the menu bar
+
+- Click a short or long press action to choose a preset, record a shortcut or edit a shell command. K1, K2, K3 and the knob press support long presses. Each turn direction has its own action.
+- By default, actions fire on key down. With a long press assigned, release before 0.2 seconds for a short press. At 0.2 seconds, a single key stays down until released, while a shortcut or command runs once. Select **Ignore long presses** to suppress the short action when held.
+- With the AU05 connected and permissions granted, choose **Test**. Use the device, click a row or press 1, 2, 3, Space or the arrow keys (left and right). The panel previews the mapping without running it. Choose **Done** or close the panel to resume normal operation.
+- The microphone switch and noise reduction controls show values reported by the AU05. If only the receiver is online, mappings remain editable and device controls are disabled.
+- Click the gear for device details, permissions, lighting and power settings. The LED setting shows the last mode sent. Restoring mappings, resetting hardware and restarting the device each require confirmation.
 
 ### 3. AI Coding Agent Hardware Hooks
 - **Physical Agent Status Monitor**: Synchronize your desktop dial with AI coding agents (such as Codex, Claude Code, or local developer pipelines) via command line or API.
