@@ -37,6 +37,14 @@ final class SettingsViewController: NSViewController {
         currentSnapshot.isConnected && !currentSnapshot.receiverOnly && currentSnapshot.isDeviceOn != false && !powerSaving
     }
 
+    var deviceState: L10nKey {
+        if !currentSnapshot.isConnected { return .stateNotConnected }
+        if currentSnapshot.isDeviceOn == false { return .stateDeviceOff }
+        if currentSnapshot.receiverOnly { return .receiverOnly }
+        if powerSaving { return .statePowerSaving }
+        return currentSnapshot.isStandby ? .stateHardwareStandby : .stateConnected
+    }
+
     var canSubmit: Bool { available && pending == nil }
 
     init(config: VibeKeyConfiguration, snapshot: VibeKeyDeviceInfoSnapshot,
@@ -48,10 +56,11 @@ final class SettingsViewController: NSViewController {
         self.config = config
         self.strings = strings
         currentSnapshot = snapshot
+        powerSaving = VibeKeyHIDManager.shared.isPowerSaving
         self.permissionCenter = permissionCenter
         permissions = permissionCenter.check()
         super.init(nibName: nil, bundle: nil)
-        preferredContentSize = NSSize(width: strings.language == .simplifiedChinese ? 460 : 526, height: 520)
+        preferredContentSize = NSSize(width: strings.language == .french ? 526 : (strings.language == .english ? 480 : 460), height: 420)
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.refreshPermissions() }
@@ -160,70 +169,61 @@ final class SettingsViewController: NSViewController {
         back.isBordered = false
         back.setAccessibilityLabel(strings[.back])
         back.toolTip = strings[.back]
-        page.label(title, 54, page.y + 16, page.width - 76, size: 16, weight: .semibold)
+        page.label(title, 50, page.y + 16, page.width - 72, size: 15, weight: .semibold)
         page.y += 36
     }
 
     func showHome(keepTesting: Bool = false) {
         if !keepTesting { setTesting(false) }
         let page = PanelCanvas(frame: canvasFrame)
-        let icon = NSImageView()
-        icon.image = NSImage(named: "VibeKey") ?? NSApp.applicationIconImage
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        page.add(icon, 12, 12, 56, 56)
-        page.label("VibeKey Elements", 72, 30, page.width - 244, size: 17, weight: .semibold)
+        page.deviceIcon(at: 10)
+        page.label("VibeKey Elements", 64, 24, page.width - 224, size: 15, weight: .semibold)
         let snapshot = currentSnapshot
-        let state: L10nKey
-        if !snapshot.isConnected { state = .stateNotConnected }
-        else if snapshot.isDeviceOn == false { state = .stateDeviceOff }
-        else if snapshot.receiverOnly { state = .receiverOnly }
-        else if powerSaving { state = .statePowerSaving }
-        else { state = snapshot.isStandby ? .stateHardwareStandby : .stateConnected }
-        let status = page.label("AU05  ·  " + strings[state], 72, 53, page.width - 230, size: 12, color: .secondaryLabelColor)
+        let status = page.label("AU05  ·  " + strings[deviceState], 64, 43, page.width - 214, size: 12, color: .secondaryLabelColor)
         if let battery = snapshot.battery, available {
-            let x = 78 + ceil(status.intrinsicContentSize.width)
+            let x = 72 + ceil(status.intrinsicContentSize.width)
             let power = battery.isCharging ? "battery.100.bolt" : "battery.\(min(4, (Int(battery.percent) + 12) / 25) * 25)"
-            page.add(symbol(power), x, 44, 22, 18)
-            page.label("\(battery.percent)%", x + 25, 53, 46, size: 12, color: .secondaryLabelColor)
+            page.add(symbol(power), x, 34, 21, 18)
+            page.label("\(battery.percent)" + (strings.language == .french ? " %" : "%"), x + 23, 43, 44, size: 12, color: .secondaryLabelColor)
             status.toolTip = strings.batteryValue(battery)
         }
-        let test = page.button(strings[isTesting ? .endTest : .testInput], page.width - 146, 40, 92, symbol: "keyboard") { [weak self] _ in
+        let test = page.button(strings[isTesting ? .endTest : .testInput], page.width - 144, 33, 92, symbol: "keyboard") { [weak self] _ in
             guard let self else { return }
             self.setTesting(!self.isTesting)
             self.showHome(keepTesting: true)
         }
         test.identifier = .init("testInput")
         test.isEnabled = isTesting || (available && !permissions.contains(where: \.needsAttention))
+        test.isHidden = !test.isEnabled
         if isTesting { test.bezelColor = .controlAccentColor }
-        let gear = page.button("", page.width - 49, 40, 34, symbol: "gearshape") { [weak self] _ in self?.showSettings() }
+        let gear = page.button("", page.width - 48, 33, 32, symbol: "gearshape") { [weak self] _ in self?.showSettings() }
         gear.identifier = .init("settings")
         gear.isBordered = false
         gear.toolTip = strings[.panelSettings]
         gear.setAccessibilityLabel(gear.toolTip)
-        page.y = 66
+        page.y = 64
         let missing = permissions.filter(\.needsAttention)
         if !missing.isEmpty {
-            page.y += 12
+            page.y += 6
             let y = page.y
-            page.message(strings.permissionMissing(missing.map { $0.permission.displayName(in: strings.language) }),
-                         color: .systemOrange, inset: 20, reserve: 178)
-            page.y = max(y + 24, page.y)
-            page.button(strings[.permissionCheckAndGrant], page.width - 190, (y + page.y) / 2, 174) { [weak self] _ in
+            let detail = strings.permissionMissing(missing.map { $0.permission.displayName(in: strings.language) })
+            let field = page.message(detail.trimmingCharacters(in: CharacterSet(charactersIn: "○ ")), inset: 44, reserve: 164)
+            page.y = max(y + 28, page.y)
+            let center = (y + page.y) / 2
+            field.frame.origin.y = round(center - field.frame.height / 2)
+            page.add(symbol("exclamationmark.triangle.fill"), 18, center - 9, 20, 18).contentTintColor = .systemOrange
+            page.button(strings[.permissionCheckAndGrant], page.width - 190, center, 174) { [weak self] _ in
                 self?.startPermissionFlow()
             }
+            page.y += 8
         } else if isTesting {
             page.y += 10
             let field = page.message(strings[.testInstructions], color: .controlAccentColor, inset: 20)
             if let trialMessage { field.stringValue = trialMessage }
+            field.frame.size.height = max(36, field.frame.height)
+            page.y = field.frame.maxY
             trialLabel = field
             page.y += 6
-        } else if !available {
-            page.y += 10
-            let hint: L10nKey
-            if !snapshot.isConnected { hint = .panelPlugIn }
-            else if snapshot.receiverOnly { hint = .waitingForDevice }
-            else { hint = snapshot.isDeviceOn == false ? .stateDeviceOffReceiverConnected : .panelPressToWake }
-            page.message(strings[hint], color: .secondaryLabelColor, inset: 20)
         }
         mappings(page)
         audioControls(page)

@@ -19,13 +19,13 @@ extension SettingsViewController {
     }
 
     func trialRow(_ page: PanelCanvas, _ key: InputControl, x: CGFloat, w: CGFloat) {
-        let button = page.button("", x, page.y + 24, w) { [weak self] _ in
+        let button = page.button("", x, page.y + PanelCanvas.row / 2, w) { [weak self] _ in
             self?.tryPress(key, .down)
             self?.tryPress(key, .up)
         }
         button.isBordered = false
-        button.frame.size.height = 48
-        button.frame.origin.y = page.y
+        button.frame.size.height = PanelCanvas.row - 4
+        button.frame.origin.y = page.y + 2
         button.identifier = .init("trial." + key.rawValue)
         button.setAccessibilityLabel(key.displayName(in: strings.language))
         button.onPress = { [weak self] in self?.tryPress(key, $0) }
@@ -50,6 +50,14 @@ extension SettingsViewController {
         case let .longPressHoldEnd(control, action):
             slot = MappingSlot(control: control, long: true)
             result = strings[.testRelease] + " " + actionName(action, long: false)
+        }
+        if let page = trialLabel?.superview {
+            for button in page.subviews.compactMap({ $0 as? PanelButton }) where button.onPress != nil {
+                button.wantsLayer = true
+                button.layer?.cornerRadius = 8
+                button.layer?.backgroundColor = button.identifier?.rawValue == "trial." + slot.control.rawValue
+                    ? NSColor.controlAccentColor.withAlphaComponent(0.11).cgColor : nil
+            }
         }
         let text = slot.title(strings) + " → " + result
         trialMessage = text

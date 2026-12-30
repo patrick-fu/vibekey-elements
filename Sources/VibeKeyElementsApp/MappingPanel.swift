@@ -35,91 +35,87 @@ extension SettingsViewController {
     }
 
     func mappings(_ page: PanelCanvas) {
-        let first: CGFloat = strings.language == .simplifiedChinese ? 130 : 144
-        let cell = floor((page.width - first - 24) / 2)
-        page.section(strings[.mappingHeaderControl])
-        let top = page.y - 16
-        page.label(strings[.mappingHeaderShortPress], first + 8, top, cell - 8, size: 12, color: .secondaryLabelColor)
-        let heading = strings[.mappingHeaderLongPress]
-        let helpWidth = ceil((heading as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width) + 22
-        let help = page.button(heading, first + cell + 8, top, min(cell - 8, helpWidth), symbol: "info.circle") { [weak self] _ in
-            self?.showPressHelp()
-        }
+        let row = PanelCanvas.row
+        let first: CGFloat = strings.language == .english ? 140 : 130
+        let cell = floor((page.width - first - 22) / 2)
+        let top = page.y + 15
+        page.label(strings[.mappingHeaderControl], 28, top, first - 32, size: 12, weight: .medium, color: .secondaryLabelColor)
+        page.label(strings[.mappingHeaderShortPress], first + 6, top, cell - 8, size: 12, weight: .medium, color: .secondaryLabelColor)
+        let heading = page.label(strings[.mappingHeaderLongPress], first + cell + 6, top, cell - 25,
+                                 size: 12, weight: .medium, color: .secondaryLabelColor)
+        let x = heading.frame.minX + min(heading.frame.width, ceil(heading.intrinsicContentSize.width))
+        let help = page.button("", x, top, 23, symbol: "info.circle") { [weak self] _ in self?.showPressHelp() }
         help.isBordered = false
-        help.alignment = .left
-        help.imagePosition = .imageTrailing
-        help.font = .systemFont(ofSize: 12)
         help.contentTintColor = .secondaryLabelColor
         help.toolTip = strings[.pressHelp]
+        help.setAccessibilityLabel(strings[.mappingHeaderLongPress])
+        help.setAccessibilityHelp(help.toolTip)
+        page.y += 30
 
         let keys: [(InputControl, L10nKey)] = [
             (.topButton, .keyTop), (.middleButton, .keyMiddle), (.bottomButton, .keyBottom), (.knobPress, .pressKnob)
         ]
-        page.surface(48 * 4)
+        let turns = [InputControl.knobLeft, .knobRight]
+        let half = (page.width - 32) / 2
+        let turnInset: CGFloat = strings.language == .french ? 96 : 81
+        let stackTurns = turns.contains { control in
+            let title = actionName(config.action(for: control), long: false)
+            return (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width > half - turnInset - 36
+        }
+        page.surface(row * (stackTurns ? 6 : 5) + 4)
+        page.y += 2
         for (i, key) in keys.enumerated() {
             if i > 0 { page.divider() }
-            let center = page.y + 24
-            if key.0 == .knobPress {
-                page.add(symbol("dial.medium"), 30, center - 10, 22, 20)
-            } else {
-                let cap = page.label(key.0.displayLabel, 28, center, 26, size: 11, weight: .semibold, color: .secondaryLabelColor)
-                cap.alignment = .center
-                cap.wantsLayer = true
-                cap.layer?.cornerRadius = 5
-                cap.layer?.borderWidth = 1
-                cap.layer?.borderColor = NSColor.separatorColor.cgColor
-                cap.frame.size.height += 4
-            }
-            page.label(strings[key.1], 62, center, first - 62, weight: .medium)
+            let center = page.y + row / 2
+            let cap = page.add(DeviceKey(), 28, center - 11, 28, 22)
+            cap.key = key.0
+            let label = page.label(strings[key.1], 62, center, first - 58, weight: .medium)
+            label.setAccessibilityLabel(key.0.displayName(in: strings.language))
             mappingButton(page, key.0, long: false, x: first, w: cell)
             mappingButton(page, key.0, long: true, x: first + cell, w: cell)
-            if isTesting { trialRow(page, key.0, x: 16, w: page.width - 32) }
-            page.y += 48
+            if isTesting { trialRow(page, key.0, x: 18, w: page.width - 36) }
+            page.y += row
         }
 
-        page.section(strings[.turnKnob])
-        page.surface(48)
-        let half = (page.width - 32) / 2
-        let split = NSBox()
-        split.boxType = .separator
-        page.add(split, 16 + half, page.y + 11, 1, 26)
-        for (i, control) in [InputControl.knobLeft, .knobRight].enumerated() {
-            let x = 16 + CGFloat(i) * half
-            page.add(symbol(i == 0 ? "arrow.counterclockwise" : "arrow.clockwise"), x + 12, page.y + 14, 20, 20)
-            let labelWidth: CGFloat = strings.language == .french ? 58 : 44
-            page.label(strings[i == 0 ? .turnLeft : .turnRight], x + 38, page.y + 24, labelWidth, weight: .medium)
-            mappingButton(page, control, long: false, x: x + 38 + labelWidth, w: half - 46 - labelWidth)
-            if isTesting { trialRow(page, control, x: x, w: half) }
+        page.divider()
+        if !stackTurns {
+            let split = NSBox()
+            split.boxType = .separator
+            page.add(split, 16 + half, page.y + 10, 1, row - 20)
         }
-        page.y += 48
+        for (i, control) in turns.enumerated() {
+            if stackTurns && i > 0 { page.y += row; page.divider() }
+            let x = stackTurns ? 16 : 16 + CGFloat(i) * half
+            let width = stackTurns ? page.width - 32 : half
+            let icon = page.add(symbol(i == 0 ? "arrow.counterclockwise" : "arrow.clockwise"), x + 14, page.y + row / 2 - 9, 20, 18)
+            icon.toolTip = strings[.turnKnob]
+            let label = page.label(strings[i == 0 ? .turnLeft : .turnRight], x + 40, page.y + row / 2, 58, weight: .medium)
+            let start = stackTurns ? first : x + turnInset
+            label.frame.size.width = start - x - 36
+            mappingButton(page, control, long: false, x: start, w: x + width - start - 6)
+            if isTesting { trialRow(page, control, x: x + 2, w: width - 4) }
+        }
+        page.y += row + 2
     }
 
     private func mappingButton(_ page: PanelCanvas, _ key: InputControl, long: Bool, x: CGFloat, w: CGFloat) {
         let slot = MappingSlot(control: key, long: long)
         let action = slot.action(in: config)
-        let title = action.map { actionName($0, long: long) } ?? (isTesting ? "—" : "＋ " + strings[.configure])
-        let color: NSColor = action == nil && !isTesting ? .controlAccentColor : .labelColor
+        let title = action.map { actionName($0, long: long) } ?? strings[.configure]
+        let center = page.y + PanelCanvas.row / 2
         if isTesting {
-            page.label(title, x + 8, page.y + 24, w - 12)
+            page.label(title, x + 8, center, w - 12, color: action == nil ? .secondaryLabelColor : .labelColor)
             return
         }
-        let button = page.button(title, x, page.y + 24, w) { [weak self] sender in
+        let button = MappingButton(title) { [weak self] sender in
             self?.showActions(for: slot, at: sender)
         }
+        page.add(button, x, center - 16, w - 2, 32)
         button.identifier = .init((long ? "vibekey.long." : "") + key.rawValue)
         button.isBordered = false
-        button.alignment = .left
-        button.font = .systemFont(ofSize: 13)
-        button.contentTintColor = color
-        button.frame = button.frame.insetBy(dx: 8, dy: -2)
-        button.lineBreakMode = .byTruncatingTail
+        button.isUnassigned = action == nil
         button.toolTip = slot.title(strings) + " · " + title
         button.setAccessibilityLabel(button.toolTip)
-        if action != nil {
-            button.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: 9, weight: .medium))
-            button.imagePosition = .imageTrailing
-        }
     }
 
     private func showActions(for slot: MappingSlot, at button: NSButton) {
@@ -158,6 +154,8 @@ extension SettingsViewController {
         let field = NSTextField()
         field.placeholderString = command ? strings[.shellAction] : "⌘ Shift T  /  WheelUp"
         field.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        field.bezelStyle = .roundedBezel
+        field.setAccessibilityLabel(strings[command ? .shellAction : .recordAction])
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         let currentPreset = PresetAction.allCases.contains { $0.actionConfig == action }
@@ -170,12 +168,14 @@ extension SettingsViewController {
         }
         let recorder = ShortcutRecorderField(displayText: strings[.recorderPrompt], strings: strings, allowStandaloneModifier: slot.long)
         page.section(strings[command ? .shellAction : .recordAction])
+        page.surface(command ? 54 : 98)
+        page.y += 12
         if !command {
-            page.add(recorder, 20, page.y, page.width - 40, 38)
-            page.y += 46
+            page.add(recorder, 28, page.y, page.width - 56, 32)
+            page.y += 44
         }
-        page.add(field, 20, page.y, page.width - 40, 26)
-        page.y += 34
+        page.add(field, 28, page.y, page.width - 56, 30)
+        page.y += 52
         page.message(strings[command ? .shellHelp : .inputHint], color: .secondaryLabelColor, inset: 20)
         page.y += 18
         let warning = page.label("", 20, page.y, page.width - 40, color: .systemRed)

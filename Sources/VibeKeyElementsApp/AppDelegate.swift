@@ -494,8 +494,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
             return
         }
 
-        // 3. Clean status bar typography
         button.toolTip = presentation.statusItemToolTip
+        button.setAccessibilityValue(presentation.statusItemText)
         if presentation.statusItemText.isEmpty {
             button.attributedTitle = NSAttributedString(string: "")
         } else if presentation.statusItemIsMuted {
@@ -506,13 +506,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
                     .foregroundColor: NSColor.systemGray
                 ]
             )
-        } else {
-            button.attributedTitle = NSAttributedString(
-                string: presentation.statusItemText,
-                attributes: [
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: 12.0, weight: .medium)
-                ]
-            )
+        } else if let battery = currentSnapshot.battery {
+            let value = String(battery.percent) + (strings.language == .french ? " %" : "%")
+            let text = NSMutableAttributedString(string: " " + value, attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            ])
+            let symbol = online ? (battery.isCharging ? "bolt.fill" : nil) : "moon.fill"
+            if let symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+                let badge = NSTextAttachment()
+                badge.image = image
+                badge.bounds = NSRect(x: 0, y: -1, width: 11, height: 11)
+                text.append(NSAttributedString(string: " "))
+                text.append(NSAttributedString(attachment: badge))
+            }
+            button.attributedTitle = text
         }
     }
 
