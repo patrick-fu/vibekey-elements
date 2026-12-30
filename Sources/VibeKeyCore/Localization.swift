@@ -375,6 +375,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case panelSubtitle
     case panelDetecting
     case panelPressToWake
+    case wakeDevice
     case panelBatteryCached
     case panelBatteryLoading
     case panelNotConnected
