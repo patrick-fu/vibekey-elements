@@ -3,6 +3,7 @@ import ApplicationServices
 import Foundation
 import Sparkle
 import VibeKeyCore
+import VibeKeyElementsUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegate {
@@ -16,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     private var updaterController: SPUStandardUpdaterController?
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
-    private var settingsVC: SettingsViewController?
+    private var settingsVC: VibeKeyPopoverViewController?
     private var flashTimer: Timer?
     private var statusUpdateScheduled = false
     private var workspaceObservers: [NSObjectProtocol] = []
@@ -251,12 +252,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     private func setupPopover() {
         popover.behavior = .transient
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let vc = SettingsViewController(
+        let vc = VibeKeyPopoverViewController(
             config: config,
             snapshot: currentSnapshot,
+            isPowerSaving: VibeKeyHIDManager.shared.isPowerSaving,
             strings: strings,
             languagePreference: VibeKeyLocalization.preferredLanguage()
         )
+        vc.onConnectionModeChanged = { enabled in
+            VibeKeyHIDManager.shared.setLongConnectedMode(enabled)
+        }
+        vc.onPreferredSizeChanged = { [weak self] size in
+            guard let self, self.popover.isShown else { return }
+            self.popover.contentSize = size
+        }
         vc.onLanguageChanged = { [weak self] preference in
             self?.applyLanguagePreference(preference)
         }
@@ -314,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
 
     private func showPopover(relativeTo button: NSStatusBarButton) {
         guard let settingsVC else { return }
-        settingsVC.updateState(config: config, snapshot: currentSnapshot)
+        settingsVC.updateState(config: config, snapshot: currentSnapshot, isPowerSaving: VibeKeyHIDManager.shared.isPowerSaving)
         if popover.contentViewController == nil {
             _ = settingsVC.view
             popover.contentViewController = settingsVC
@@ -469,7 +478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         cancelInputs()
         config.setAction(preset.actionConfig, for: control)
         saveConfiguration()
-        settingsVC?.updateState(config: config, snapshot: currentSnapshot)
+        settingsVC?.updateState(config: config, snapshot: currentSnapshot, isPowerSaving: VibeKeyHIDManager.shared.isPowerSaving)
     }
 
     @objc private func handleSetNR(_ sender: NSMenuItem) {
@@ -568,7 +577,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
                 if !snapshot.isConnected || snapshot.isDeviceOn == false { self.cancelInputs() }
                 self.currentSnapshot = snapshot
                 self.scheduleStatusUpdate()
-                self.settingsVC?.updateState(config: self.config, snapshot: snapshot)
+                self.settingsVC?.updateState(config: self.config, snapshot: snapshot, isPowerSaving: VibeKeyHIDManager.shared.isPowerSaving)
             }
         }
 
@@ -579,6 +588,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
                 if let panel = self.settingsVC, panel.isTesting {
                     panel.tryPress(control, phase)
                 } else {
+                    if self.popover.isShown {
+                        self.settingsVC?.observePhysicalPress(control, phase)
+                    }
                     self.inputDispatcher.handle(control: control, phase: phase, configuration: self.config)
                 }
             }
@@ -586,6 +598,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     }
 
     private func handleInputTrigger(_ trigger: VibeKeyInputTrigger) {
+        if popover.isShown {
+            settingsVC?.observePhysicalTrigger(trigger)
+        }
         switch trigger {
         case let .shortPress(control, action):
             triggerKeyFlash(control.displayLabel)

@@ -25,10 +25,16 @@ let package = Package(
             dependencies: ["VibeKeyCore"],
             path: "Sources/vibekey-cli"
         ),
+        .target(
+            name: "VibeKeyElementsUI",
+            dependencies: ["VibeKeyCore"],
+            path: "Sources/VibeKeyElementsUI"
+        ),
         .executableTarget(
             name: "VibeKeyElementsApp",
             dependencies: [
                 "VibeKeyCore",
+                "VibeKeyElementsUI",
                 .product(name: "Sparkle", package: "Sparkle")
             ],
             path: "Sources/VibeKeyElementsApp"

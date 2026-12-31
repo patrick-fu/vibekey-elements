@@ -196,6 +196,21 @@ extension VibeKeyLocalization {
         case .menuMicrophone: return "Micro"
         case .menuLEDMode: return "Mode des voyants"
         case .menuQuitApp: return "Quitter VibeKey Elements"
+
+        case .tabControls: return "Commandes"
+        case .tabDevice: return "Appareil"
+        case .tabSettings: return "Réglages"
+        case .turnAction: return "Action de rotation"
+        case .deckIdleHint: return "Sélectionnez une touche ou appuyez sur l’AU05"
+        case .deckTestHint: return "Utilisez l’AU05, les touches ou 1–3, Espace, ←/→"
+        case .testSafeBadge: return "Simulation"
+        case .hardwareUnavailableHint: return "Les réglages matériels s’activent au réveil de l’AU05"
+        case .maintenanceKeysSection: return "Affectations des touches"
+        case .confirmActionReset: return "Réinitialiser"
+        case .confirmActionRestart: return "Redémarrer"
+        case .clearLongPressShort: return "Effacer"
+        case .pressHelpToggle: return "À propos de l’appui long (0,2\u{202F}s)"
+        case .keysResetConfirmation: return "Touches par défaut rétablies."
         }
     }
 }

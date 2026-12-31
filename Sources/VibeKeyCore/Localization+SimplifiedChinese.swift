@@ -195,6 +195,21 @@ extension VibeKeyLocalization {
         case .menuMicrophone: return "麦克风开关"
         case .menuLEDMode: return "指示灯模式"
         case .menuQuitApp: return "退出 VibeKey Elements"
+
+        case .tabControls: return "按键"
+        case .tabDevice: return "设备"
+        case .tabSettings: return "设置"
+        case .turnAction: return "旋转动作"
+        case .deckIdleHint: return "点选按键编辑，或直接按 AU05 预览"
+        case .deckTestHint: return "按设备、点键帽，或按 1–3、空格、←/→ 试按"
+        case .testSafeBadge: return "仅预览"
+        case .hardwareUnavailableHint: return "唤醒并连接 AU05 后可调节硬件参数"
+        case .maintenanceKeysSection: return "按键映射"
+        case .confirmActionReset: return "恢复"
+        case .confirmActionRestart: return "重启"
+        case .clearLongPressShort: return "清除"
+        case .pressHelpToggle: return "了解 0.2 秒长按规则"
+        case .keysResetConfirmation: return "已恢复默认按键映射。"
         }
     }
 }

@@ -484,4 +484,20 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case menuMicrophone
     case menuLEDMode
     case menuQuitApp
+
+    // Redesigned workbench & inline controls
+    case tabControls
+    case tabDevice
+    case tabSettings
+    case turnAction
+    case deckIdleHint
+    case deckTestHint
+    case testSafeBadge
+    case hardwareUnavailableHint
+    case maintenanceKeysSection
+    case confirmActionReset
+    case confirmActionRestart
+    case clearLongPressShort
+    case pressHelpToggle
+    case keysResetConfirmation
 }

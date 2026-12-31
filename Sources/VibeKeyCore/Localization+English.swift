@@ -194,6 +194,21 @@ extension VibeKeyLocalization {
         case .menuMicrophone: return "Microphone"
         case .menuLEDMode: return "LED Mode"
         case .menuQuitApp: return "Quit VibeKey Elements"
+
+        case .tabControls: return "Controls"
+        case .tabDevice: return "Device"
+        case .tabSettings: return "Settings"
+        case .turnAction: return "Turn action"
+        case .deckIdleHint: return "Select a control to edit, or press AU05"
+        case .deckTestHint: return "Press AU05, click keycaps, or use 1–3, Space, ←/→"
+        case .testSafeBadge: return "Dry run"
+        case .hardwareUnavailableHint: return "Hardware controls unlock when the AU05 is awake"
+        case .maintenanceKeysSection: return "Key mappings"
+        case .confirmActionReset: return "Reset"
+        case .confirmActionRestart: return "Restart"
+        case .clearLongPressShort: return "Clear"
+        case .pressHelpToggle: return "About 0.2 s long press"
+        case .keysResetConfirmation: return "Default key mappings restored."
         }
     }
 }
