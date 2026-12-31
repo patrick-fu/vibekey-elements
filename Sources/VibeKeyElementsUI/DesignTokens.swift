@@ -289,11 +289,15 @@ enum DS {
         case .some(.scrollDown): name = strings[.wheelDown]
         case let .some(preset): name = preset.displayName(in: strings.language)
         case nil:
-            if case let .shellCommand(cmd) = action {
+            switch action {
+            case let .shellCommand(cmd):
                 let trimmed = cmd.trimmingCharacters(in: .whitespacesAndNewlines)
                 return trimmed.isEmpty ? strings[.shellAction] : "$ " + trimmed
+            case let .keySequence(keys):
+                name = RecordedShortcut(keys: keys).display
+            case .mouseWheel:
+                name = ActionConfigTextCodec.encode(action).replacingOccurrences(of: " ", with: "")
             }
-            name = ActionConfigTextCodec.encode(action).replacingOccurrences(of: " ", with: "")
         }
         return long && ActionPerformer.supportsHold(action) ? strings[.hold] + " " + name : name
     }

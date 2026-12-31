@@ -53,6 +53,7 @@ final class PillButton: NSButton {
         super.init(frame: .zero)
         self.title = title
         isBordered = false
+        focusRingType = .none
         setButtonType(.momentaryChange)
         target = self
         self.action = #selector(handleClick)
@@ -244,6 +245,7 @@ final class ActionPickerPill: NSButton {
         super.init(frame: .zero)
         self.title = title
         isBordered = false
+        focusRingType = .none
         setButtonType(.momentaryChange)
         target = self
         action = #selector(trigger)
@@ -448,6 +450,7 @@ private final class SegmentItemButton: NSButton {
         self.onActivate = onActivate
         super.init(frame: .zero)
         isBordered = false
+        focusRingType = .none
         title = segment.title
         toolTip = segment.title
         target = self
@@ -551,6 +554,7 @@ public final class ShortcutRecorderField: NSButton {
         self.idleTitle = displayText
         super.init(frame: NSRect(x: 0, y: 0, width: 320, height: 32))
         isBordered = false
+        focusRingType = .none
         setButtonType(.momentaryChange)
         font = .monospacedSystemFont(ofSize: 12.5, weight: .medium)
         title = displayText
@@ -651,16 +655,23 @@ public final class ShortcutRecorderField: NSButton {
     }
 
     override public func draw(_ dirtyRect: NSRect) {
-        let rect = bounds.insetBy(dx: 0.75, dy: 0.75)
-        let path = NSBezierPath(roundedRect: rect, xRadius: DS.Radius.control, yRadius: DS.Radius.control)
-
         if isRecording {
+            let haloRect = bounds.insetBy(dx: 1.5, dy: 1.5)
+            let haloPath = NSBezierPath(roundedRect: haloRect, xRadius: DS.Radius.control, yRadius: DS.Radius.control)
+            NSColor.controlAccentColor.withAlphaComponent(0.22).setStroke()
+            haloPath.lineWidth = 3.0
+            haloPath.stroke()
+
+            let innerRect = bounds.insetBy(dx: 2.0, dy: 2.0)
+            let innerPath = NSBezierPath(roundedRect: innerRect, xRadius: DS.Radius.control - 1, yRadius: DS.Radius.control - 1)
             DS.accentSoft.setFill()
-            path.fill()
+            innerPath.fill()
             NSColor.controlAccentColor.setStroke()
-            path.lineWidth = 1.5
-            path.stroke()
+            innerPath.lineWidth = 1.25
+            innerPath.stroke()
         } else {
+            let rect = bounds.insetBy(dx: 0.75, dy: 0.75)
+            let path = NSBezierPath(roundedRect: rect, xRadius: DS.Radius.control, yRadius: DS.Radius.control)
             DS.card.setFill()
             path.fill()
             DS.cardStroke.setStroke()
