@@ -44,7 +44,20 @@ public struct RecordedShortcut: Equatable, Sendable {
         case "option": return "⌥"
         case "shift": return "⇧"
         case "command": return "⌘"
-        default: return name.uppercased()
+        case "section": return "§"
+        case "keypadenter": return "Num ⏎"
+        case "keypadclear": return "Num Clear"
+        case "keypaddecimal": return "Num ."
+        case "keypadmultiply": return "Num *"
+        case "keypadplus": return "Num +"
+        case "keypaddivide": return "Num /"
+        case "keypadminus": return "Num -"
+        case "keypadequals": return "Num ="
+        default:
+            if name.lowercased().hasPrefix("keypad") {
+                return "Num " + name.dropFirst(6).uppercased()
+            }
+            return name.uppercased()
         }
     }
 }
@@ -94,11 +107,28 @@ public struct ShortcutRecordingBuffer: Sendable {
 
     @discardableResult
     public mutating func record(keyCode: CGKeyCode, flags: CGEventFlags) -> RecordedShortcut? {
-        modifiers = Self.modifiers(from: flags)
+        let hadExplicitFn = modifiers.contains("fn")
+        var resolved = Self.modifiers(from: flags)
+        // macOS implicitly sets maskSecondaryFn on arrows, navigation keys, and F-keys even when Fn is not held.
+        if Self.setsImplicitSecondaryFn(keyCode), !hadExplicitFn {
+            resolved.remove("fn")
+        }
+        modifiers = resolved
         guard let target = VibeKeyKeyMap.name(for: keyCode) else { return nil }
 
         let keys = Self.modifierOrder.filter { modifiers.contains($0) } + [target]
         return RecordedShortcut(keys: keys)
+    }
+
+    public static func setsImplicitSecondaryFn(_ keyCode: CGKeyCode) -> Bool {
+        switch keyCode {
+        case 0x73, 0x74, 0x75, 0x77, 0x79, 0x7B, 0x7C, 0x7D, 0x7E,
+             122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,
+             105, 107, 113, 106, 64, 79, 80, 90:
+            return true
+        default:
+            return false
+        }
     }
 
     public static func modifiers(from flags: CGEventFlags) -> Set<String> {
@@ -142,6 +172,33 @@ extension VibeKeyKeyMap {
         case 109: return "f10"
         case 103: return "f11"
         case 111: return "f12"
+        case 105: return "f13"
+        case 107: return "f14"
+        case 113: return "f15"
+        case 106: return "f16"
+        case 64: return "f17"
+        case 79: return "f18"
+        case 80: return "f19"
+        case 90: return "f20"
+        case 82: return "keypad0"
+        case 83: return "keypad1"
+        case 84: return "keypad2"
+        case 85: return "keypad3"
+        case 86: return "keypad4"
+        case 87: return "keypad5"
+        case 88: return "keypad6"
+        case 89: return "keypad7"
+        case 91: return "keypad8"
+        case 92: return "keypad9"
+        case 65: return "keypaddecimal"
+        case 67: return "keypadmultiply"
+        case 69: return "keypadplus"
+        case 71: return "keypadclear"
+        case 75: return "keypaddivide"
+        case 76: return "keypadenter"
+        case 78: return "keypadminus"
+        case 81: return "keypadequals"
+        case 10: return "section"
         case 29: return "0"
         case 18: return "1"
         case 19: return "2"

@@ -534,10 +534,13 @@ public final class ShortcutRecorderField: NSButton {
     private let strings: VibeKeyStrings
     private let allowStandaloneModifier: Bool
     private var recordingBuffer: ShortcutRecordingBuffer
+    private let captureSession = ShortcutCaptureSession()
+    private var idleTitle: String
     public private(set) var recordedAction: ActionConfig?
     public var onRecorded: ((ActionConfig) -> Void)?
     public var onRecordingStateChanged: ((Bool) -> Void)?
     public private(set) var isRecording = false
+    public var isHardwareTapActive: Bool { captureSession.isTapActive }
 
     override public var isFlipped: Bool { true }
 
@@ -545,6 +548,7 @@ public final class ShortcutRecorderField: NSButton {
         self.strings = strings
         self.allowStandaloneModifier = allowStandaloneModifier
         self.recordingBuffer = ShortcutRecordingBuffer(allowStandaloneModifier: allowStandaloneModifier)
+        self.idleTitle = displayText
         super.init(frame: NSRect(x: 0, y: 0, width: 320, height: 32))
         isBordered = false
         setButtonType(.momentaryChange)
@@ -560,6 +564,21 @@ public final class ShortcutRecorderField: NSButton {
 
     override public var acceptsFirstResponder: Bool { true }
 
+    override public func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil {
+            stopRecordingSilently()
+        }
+    }
+
+    override public func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned, isRecording {
+            stopRecordingSilently()
+        }
+        return resigned
+    }
+
     public func beginRecording() {
         startRecording()
     }
@@ -569,30 +588,56 @@ public final class ShortcutRecorderField: NSButton {
         stopRecording(message: strings[.recorderCancelled])
     }
 
+    public func stopRecordingSilently() {
+        captureSession.stop()
+        guard isRecording else { return }
+        recordingBuffer = ShortcutRecordingBuffer(allowStandaloneModifier: allowStandaloneModifier)
+        isRecording = false
+        updateTitle(idleTitle)
+        onRecordingStateChanged?(false)
+    }
+
     override public func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
-        if isRecording {
+        let wasRecording = isRecording
+        if wasRecording {
             stopRecording(message: strings[.recorderCancelled])
         } else {
+            window?.makeFirstResponder(self)
             startRecording()
         }
+    }
+
+    override public func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard isRecording, !isHardwareTapActive, event.type == .keyDown else {
+            return super.performKeyEquivalent(with: event)
+        }
+        if !event.isARepeat {
+            keyDown(with: event)
+        }
+        return true
     }
 
     override public func keyDown(with event: NSEvent) {
         if !isRecording { startRecording() }
         let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
-        if event.keyCode == 0x35, ShortcutRecordingBuffer.modifiers(from: flags).isEmpty {
-            stopRecording(message: strings[.recorderCancelled])
-            return
-        }
-        complete(with: recordingBuffer.record(
-            keyCode: CGKeyCode(event.keyCode),
-            flags: flags
-        ))
+        handleKeyDown(keyCode: CGKeyCode(event.keyCode), flags: flags)
     }
 
     override public func flagsChanged(with event: NSEvent) {
         let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
+        handleFlagsChanged(flags: flags)
+    }
+
+    public func handleKeyDown(keyCode: CGKeyCode, flags: CGEventFlags) {
+        if !isRecording { startRecording() }
+        if keyCode == 0x35, ShortcutRecordingBuffer.modifiers(from: flags).isEmpty {
+            stopRecording(message: strings[.recorderCancelled])
+            return
+        }
+        complete(with: recordingBuffer.record(keyCode: keyCode, flags: flags))
+    }
+
+    public func handleFlagsChanged(flags: CGEventFlags) {
         if !isRecording {
             guard !ShortcutRecordingBuffer.modifiers(from: flags).isEmpty else { return }
             startRecording()
@@ -642,11 +687,27 @@ public final class ShortcutRecorderField: NSButton {
         isRecording = true
         updateTitle(strings[.recorderPrompt])
         onRecordingStateChanged?(true)
+        if let window {
+            captureSession.start(
+                window: window,
+                onKeyDown: { [weak self] keyCode, flags in
+                    self?.handleKeyDown(keyCode: keyCode, flags: flags)
+                },
+                onFlagsChanged: { [weak self] flags in
+                    self?.handleFlagsChanged(flags: flags)
+                },
+                onInterrupted: { [weak self] in
+                    self?.stopRecordingSilently()
+                }
+            )
+        }
     }
 
     private func stopRecording(message: String) {
+        captureSession.stop()
         recordingBuffer = ShortcutRecordingBuffer(allowStandaloneModifier: allowStandaloneModifier)
         isRecording = false
+        idleTitle = message
         updateTitle(message)
         onRecordingStateChanged?(false)
     }
@@ -657,9 +718,11 @@ public final class ShortcutRecorderField: NSButton {
             return
         }
 
+        captureSession.stop()
         recordedAction = shortcut.actionConfig
         recordingBuffer = ShortcutRecordingBuffer(allowStandaloneModifier: allowStandaloneModifier)
         isRecording = false
+        idleTitle = shortcut.display
         updateTitle(shortcut.display)
         onRecordingStateChanged?(false)
         onRecorded?(shortcut.actionConfig)

@@ -338,6 +338,7 @@ final class ControlInspectorView: NSView {
 
         if !isCommand {
             let fnBtn = PillButton(title: strings[.useFn], style: .secondary) { [weak self, weak field, weak recorderRef] _ in
+                recorderRef?.stopRecordingSilently()
                 field?.stringValue = "Fn"
                 recorderRef?.title = "Fn"
                 self?.draftText = "Fn"

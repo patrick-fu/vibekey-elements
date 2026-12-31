@@ -358,6 +358,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
     }
 
     public func closeInlineEditor() {
+        inspectorView.activeRecorderField?.stopRecordingSilently()
         guard editorMode != nil else { return }
         editorMode = nil
         editorDraft = ""
@@ -809,6 +810,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
     }
 
     private func closeTransientOverlays() {
+        inspectorView.activeRecorderField?.stopRecordingSilently()
         editorMode = nil
         editorDraft = ""
         editorValidationError = nil
@@ -826,13 +828,32 @@ public final class VibeKeyPopoverViewController: NSViewController {
             }
         } else if let recorder = inspectorView.activeRecorderField {
             window.makeFirstResponder(recorder)
+            recorder.beginRecording()
         }
     }
 
     private func installKeyMonitor() {
         removeKeyMonitor()
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             guard let self, let window = self.view.window, event.window === window else { return event }
+
+            // Active shortcut recording takes absolute priority over tab hotkeys,
+            // modified Escape, and AppKit Tab focus navigation (keyCode 48).
+            if let recorder = window.firstResponder as? ShortcutRecorderField, recorder.isRecording {
+                if event.type == .flagsChanged {
+                    if !recorder.isHardwareTapActive {
+                        recorder.flagsChanged(with: event)
+                    }
+                    return event
+                }
+                if event.type == .keyDown {
+                    if !event.isARepeat {
+                        recorder.keyDown(with: event)
+                    }
+                    return nil
+                }
+                return event
+            }
 
             // Tab switching with Cmd+1/2/3
             if event.type == .keyDown,
@@ -845,15 +866,10 @@ public final class VibeKeyPopoverViewController: NSViewController {
                 }
             }
 
-            if event.type == .keyDown, event.keyCode == 53 {
-                return self.handleEscapeKey() ? nil : event
-            }
-
             if event.type == .keyDown,
-               let recorder = window.firstResponder as? ShortcutRecorderField,
-               event.keyCode != 48 {
-                recorder.keyDown(with: event)
-                return nil
+               event.keyCode == 53,
+               event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
+                return self.handleEscapeKey() ? nil : event
             }
 
             // Guard test hotkeys so typing in text fields never triggers virtual presses

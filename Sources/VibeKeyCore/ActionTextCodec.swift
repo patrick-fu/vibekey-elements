@@ -37,6 +37,33 @@ public enum VibeKeyKeyMap {
         case "f10": return 109
         case "f11": return 103
         case "f12": return 111
+        case "f13": return 105
+        case "f14": return 107
+        case "f15": return 113
+        case "f16": return 106
+        case "f17": return 64
+        case "f18": return 79
+        case "f19": return 80
+        case "f20": return 90
+        case "keypad0", "num0": return 82
+        case "keypad1", "num1": return 83
+        case "keypad2", "num2": return 84
+        case "keypad3", "num3": return 85
+        case "keypad4", "num4": return 86
+        case "keypad5", "num5": return 87
+        case "keypad6", "num6": return 88
+        case "keypad7", "num7": return 89
+        case "keypad8", "num8": return 91
+        case "keypad9", "num9": return 92
+        case "keypaddecimal": return 65
+        case "keypadmultiply": return 67
+        case "keypadplus": return 69
+        case "keypadclear": return 71
+        case "keypaddivide": return 75
+        case "keypadenter": return 76
+        case "keypadminus": return 78
+        case "keypadequals": return 81
+        case "section", "§": return 10
         case "0": return 29
         case "1": return 18
         case "2": return 19

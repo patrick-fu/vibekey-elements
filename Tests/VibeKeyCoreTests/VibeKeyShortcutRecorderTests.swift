@@ -74,4 +74,43 @@ final class VibeKeyShortcutRecorderTests: XCTestCase {
         let shortcut = try XCTUnwrap(recorder.record(keyCode: 0x00, flags: [.maskCommand, capsLock]))
         XCTAssertEqual(shortcut.keys, ["command", "a"])
     }
+
+    func testControlTabAndModifiedEscapeAndExtendedKeysRecordCleanly() throws {
+        var recorder = ShortcutRecordingBuffer()
+
+        let ctrlTab = try XCTUnwrap(recorder.record(keyCode: 0x30, flags: [.maskControl]))
+        XCTAssertEqual(ctrlTab.keys, ["control", "tab"])
+        XCTAssertEqual(ctrlTab.display, "⌃⇥")
+        XCTAssertEqual(try ActionConfigTextCodec.parse(ActionConfigTextCodec.encode(ctrlTab.actionConfig)), ctrlTab.actionConfig)
+
+        let ctrlShiftTab = try XCTUnwrap(recorder.record(keyCode: 0x30, flags: [.maskControl, .maskShift]))
+        XCTAssertEqual(ctrlShiftTab.keys, ["control", "shift", "tab"])
+        XCTAssertEqual(ctrlShiftTab.display, "⌃⇧⇥")
+
+        let cmdEsc = try XCTUnwrap(recorder.record(keyCode: 0x35, flags: [.maskCommand]))
+        XCTAssertEqual(cmdEsc.keys, ["command", "escape"])
+        XCTAssertEqual(cmdEsc.display, "⌘⎋")
+
+        let f16 = try XCTUnwrap(recorder.record(keyCode: 106, flags: [.maskSecondaryFn]))
+        XCTAssertEqual(f16.keys, ["f16"])
+        XCTAssertEqual(VibeKeyKeyMap.virtualKey(for: "f16"), 106)
+
+        let numEnter = try XCTUnwrap(recorder.record(keyCode: 76, flags: [.maskCommand]))
+        XCTAssertEqual(numEnter.keys, ["command", "keypadenter"])
+        XCTAssertEqual(numEnter.display, "⌘Num ⏎")
+        XCTAssertEqual(VibeKeyKeyMap.virtualKey(for: "keypadenter"), 76)
+    }
+
+    func testImplicitSecondaryFnOnArrowsAndFunctionKeysIsStrippedUnlessExplicitlyHeld() throws {
+        var recorder = ShortcutRecordingBuffer()
+        recorder.update(flags: [.maskControl])
+        let ctrlLeft = try XCTUnwrap(recorder.record(keyCode: 0x7B, flags: [.maskControl, .maskSecondaryFn]))
+        XCTAssertEqual(ctrlLeft.keys, ["control", "left"])
+        XCTAssertEqual(ctrlLeft.display, "⌃←")
+
+        var fnKeyRecorder = ShortcutRecordingBuffer()
+        let f5 = try XCTUnwrap(fnKeyRecorder.record(keyCode: 96, flags: [.maskSecondaryFn]))
+        XCTAssertEqual(f5.keys, ["f5"])
+        XCTAssertEqual(f5.display, "F5")
+    }
 }
