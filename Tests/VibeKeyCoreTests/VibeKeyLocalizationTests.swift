@@ -32,6 +32,42 @@ final class VibeKeyLocalizationTests: XCTestCase {
         XCTAssertEqual(VibeKeyLocalization.resolve(preferredLanguages: ["fr-FR"], environment: empty), .french)
     }
 
+    func testSavedPreferenceOverridesSystemButYieldsToEnvironment() {
+        XCTAssertEqual(
+            VibeKeyLocalization.resolve(preferredLanguages: ["zh-Hans-CN"], savedLanguage: .english),
+            .english
+        )
+        XCTAssertEqual(
+            VibeKeyLocalization.resolve(
+                preferredLanguages: ["zh-Hans-CN"],
+                environment: [VibeKeyLocalization.environmentKey: "fr"],
+                savedLanguage: .english
+            ),
+            .french
+        )
+    }
+
+    func testPreferredLanguagePersistsAndResetsToSystem() {
+        let suiteName = "VibeKeyLocalizationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let original = VibeKeyLocalization.language
+        defer {
+            VibeKeyLocalization.language = original
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        XCTAssertNil(VibeKeyLocalization.preferredLanguage(in: defaults))
+        let switched = VibeKeyLocalization.setPreferredLanguage(.french, in: defaults, preferredLanguages: ["zh-Hans-CN"])
+        XCTAssertEqual(switched, .french)
+        XCTAssertEqual(VibeKeyLocalization.preferredLanguage(in: defaults), .french)
+        XCTAssertEqual(VibeKeyLocalization.language, .french)
+
+        let system = VibeKeyLocalization.setPreferredLanguage(nil, in: defaults, preferredLanguages: ["zh-Hans-CN"])
+        XCTAssertEqual(system, .simplifiedChinese)
+        XCTAssertNil(VibeKeyLocalization.preferredLanguage(in: defaults))
+        XCTAssertEqual(VibeKeyLocalization.language, .simplifiedChinese)
+    }
+
     // MARK: - Table integrity
 
     func testEveryStaticTranslationIsNonEmpty() {

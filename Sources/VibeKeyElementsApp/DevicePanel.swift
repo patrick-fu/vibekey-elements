@@ -130,6 +130,9 @@ extension SettingsViewController {
         keep.isEnabled = canSubmit || (currentSnapshot.isConnected && VibeKeyHIDManager.shared.isPowerSaving)
         page.y += 40
         deviceFeedback(page)
+        page.section(strings[.sectionGeneral])
+        page.surface(40)
+        languageOption(page)
         page.section(strings[.sectionPermissions])
         page.surface(80)
         for (i, report) in permissionReports.enumerated() {
@@ -178,6 +181,31 @@ extension SettingsViewController {
 
     @objc private func toggleConnection(_ sender: NSSwitch) {
         setConnectionMode(sender.state == .on)
+    }
+
+    private func languageOption(_ page: PanelCanvas) {
+        let x = floor(page.width / 2)
+        let label = strings[.language]
+        page.label(label, 28, page.y + 20, x - 38)
+        let selected = languagePreference?.nativeName ?? strings[.languageSystem]
+        let button = page.button(selected, x, page.y + 20, page.width - 28 - x, symbol: "chevron.down") { [weak self] button in
+            guard let self else { return }
+            let menu = NSMenu()
+            menu.addItem(PanelMenuItem(self.strings[.languageSystem], selected: self.languagePreference == nil) { [weak self] in
+                self?.selectLanguage(nil)
+            })
+            menu.addItem(NSMenuItem.separator())
+            for language in VibeKeyLanguage.allCases {
+                menu.addItem(PanelMenuItem(language.nativeName, selected: self.languagePreference == language) { [weak self] in
+                    self?.selectLanguage(language)
+                })
+            }
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY), in: button)
+        }
+        button.identifier = .init("language")
+        button.imagePosition = .imageTrailing
+        button.setAccessibilityLabel(label + " · " + selected)
+        page.y += 40
     }
 
     private func option(_ page: PanelCanvas, label: String, items: [(String, DeviceSetting)], value: DeviceSetting?) {

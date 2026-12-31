@@ -6,6 +6,14 @@ public enum VibeKeyLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case french = "fr"
     case simplifiedChinese = "zh-Hans"
+
+    public var nativeName: String {
+        switch self {
+        case .english: return "English"
+        case .french: return "Français"
+        case .simplifiedChinese: return "简体中文"
+        }
+    }
 }
 
 /// Resolves the active UI language from environment overrides and macOS
@@ -18,13 +26,16 @@ public enum VibeKeyLanguage: String, CaseIterable, Sendable {
 public enum VibeKeyLocalization {
     /// Environment variable that forces a language (e.g. `VIBEKEY_LANG=fr`).
     public static let environmentKey = "VIBEKEY_LANG"
+    /// UserDefaults key storing an explicit in-app language selection.
+    public static let preferenceKey = "VibeKeyPreferredLanguage"
 
     private static let lock = NSLock()
     private static var resolvedLanguage: VibeKeyLanguage?
 
-    /// The active language. Resolved once from `VIBEKEY_LANG`, then the user's
-    /// preferred languages (including the per-app language set in System
-    /// Settings); English is the fallback. Assigning overrides it.
+    /// The active language. Resolved once from `VIBEKEY_LANG`, then any saved
+    /// in-app preference, then the user's preferred languages (including the
+    /// per-app language set in System Settings); English is the fallback.
+    /// Assigning overrides it.
     public static var language: VibeKeyLanguage {
         get {
             lock.lock()
@@ -32,7 +43,8 @@ public enum VibeKeyLocalization {
             if let resolvedLanguage { return resolvedLanguage }
             let language = resolve(
                 preferredLanguages: Locale.preferredLanguages,
-                environment: ProcessInfo.processInfo.environment
+                environment: ProcessInfo.processInfo.environment,
+                savedLanguage: preferredLanguage()
             )
             resolvedLanguage = language
             return language
@@ -44,9 +56,38 @@ public enum VibeKeyLocalization {
         }
     }
 
+    public static func preferredLanguage(in defaults: UserDefaults = .standard) -> VibeKeyLanguage? {
+        guard let raw = defaults.string(forKey: preferenceKey), !raw.isEmpty else {
+            return nil
+        }
+        return VibeKeyLanguage(rawValue: raw)
+    }
+
+    @discardableResult
+    public static func setPreferredLanguage(
+        _ preference: VibeKeyLanguage?,
+        in defaults: UserDefaults = .standard,
+        preferredLanguages: [String] = Locale.preferredLanguages,
+        environment: [String: String] = [:]
+    ) -> VibeKeyLanguage {
+        if let preference {
+            defaults.set(preference.rawValue, forKey: preferenceKey)
+        } else {
+            defaults.removeObject(forKey: preferenceKey)
+        }
+        let active = resolve(
+            preferredLanguages: preferredLanguages,
+            environment: environment,
+            savedLanguage: preference
+        )
+        language = active
+        return active
+    }
+
     public static func resolve(
         preferredLanguages: [String],
-        environment: [String: String] = [:]
+        environment: [String: String] = [:],
+        savedLanguage: VibeKeyLanguage? = nil
     ) -> VibeKeyLanguage {
         let supported = VibeKeyLanguage.allCases.map(\.rawValue)
         if let forced = environment[environmentKey], !forced.isEmpty,
@@ -55,6 +96,9 @@ public enum VibeKeyLocalization {
            // preferredLocalizations falls back to the first entry; only honor real matches.
            language != .english || forced.lowercased().hasPrefix("en") {
             return language
+        }
+        if let savedLanguage {
+            return savedLanguage
         }
         let match = Bundle.preferredLocalizations(from: supported, forPreferences: preferredLanguages).first
         return match.flatMap(VibeKeyLanguage.init(rawValue:)) ?? .english
@@ -380,6 +424,9 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case panelBatteryLoading
     case panelNotConnected
     case panelPlugIn
+    case sectionGeneral
+    case language
+    case languageSystem
     case sectionPermissions
     case sectionMapping
     case sectionHardware

@@ -10,7 +10,9 @@ final class SettingsViewController: NSViewController {
     var onPermissionsUpdated: (([VibeKeyPermissionReport]) -> Void)?
     var onTestChanged: (() -> Void)?
     var onSubmit: ((DeviceSetting, @escaping (Bool) -> Void) -> Void)?
-    let strings: VibeKeyStrings
+    var onLanguageChanged: ((VibeKeyLanguage?) -> Void)?
+    private(set) var strings: VibeKeyStrings
+    private(set) var languagePreference: VibeKeyLanguage?
     private(set) var config: VibeKeyConfiguration
     private(set) var currentSnapshot: VibeKeyDeviceInfoSnapshot
     private var screen: Screen = .home
@@ -47,20 +49,27 @@ final class SettingsViewController: NSViewController {
 
     var canSubmit: Bool { available && pending == nil }
 
+    static func preferredWidth(for language: VibeKeyLanguage) -> CGFloat {
+        language == .french ? 526 : (language == .english ? 480 : 460)
+    }
+
     init(config: VibeKeyConfiguration, snapshot: VibeKeyDeviceInfoSnapshot,
-         strings: VibeKeyStrings = .current, permissionCenter: VibeKeyPermissionCenter = VibeKeyPermissionCenter(
+         strings: VibeKeyStrings = .current,
+         languagePreference: VibeKeyLanguage? = VibeKeyLocalization.preferredLanguage(),
+         permissionCenter: VibeKeyPermissionCenter = VibeKeyPermissionCenter(
             statusProvider: VibeKeyPermissionCenter.live.statusProvider,
             requestHandler: VibeKeyPermissionCenter.live.requestHandler,
             settingsOpener: { NSWorkspace.shared.open($0) }
          )) {
         self.config = config
         self.strings = strings
+        self.languagePreference = languagePreference
         currentSnapshot = snapshot
         powerSaving = VibeKeyHIDManager.shared.isPowerSaving
         self.permissionCenter = permissionCenter
         permissions = permissionCenter.check()
         super.init(nibName: nil, bundle: nil)
-        preferredContentSize = NSSize(width: strings.language == .french ? 526 : (strings.language == .english ? 480 : 460), height: 420)
+        preferredContentSize = NSSize(width: Self.preferredWidth(for: strings.language), height: 420)
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.refreshPermissions() }
@@ -123,7 +132,7 @@ final class SettingsViewController: NSViewController {
         self.screen = screen
         let contentHeight = page.y + 16
         let screenHeight = (view.window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 728
-        let height = min(contentHeight, 680, screenHeight - 48)
+        let height = min(contentHeight, 720, screenHeight - 48)
         if preferredContentSize.height != height { preferredContentSize.height = height }
         page.frame.size.height = contentHeight
         scroll.documentView = page
@@ -145,6 +154,30 @@ final class SettingsViewController: NSViewController {
             complete(pending)
         }
         refreshPage()
+    }
+
+    func selectLanguage(_ preference: VibeKeyLanguage?) {
+        if let onLanguageChanged {
+            onLanguageChanged(preference)
+        } else {
+            let active = VibeKeyLocalization.resolve(
+                preferredLanguages: Locale.preferredLanguages,
+                savedLanguage: preference
+            )
+            applyLanguage(VibeKeyStrings(language: active), preference: preference)
+        }
+    }
+
+    func applyLanguage(_ newStrings: VibeKeyStrings, preference: VibeKeyLanguage?) {
+        let changed = strings != newStrings || languagePreference != preference
+        strings = newStrings
+        languagePreference = preference
+        preferredContentSize.width = Self.preferredWidth(for: newStrings.language)
+        guard changed, isViewLoaded, view.window != nil else { return }
+        switch screen {
+        case .home: showHome(keepTesting: true)
+        case .settings, .editor, .confirmation, .hardwareConfirmation: showSettings()
+        }
     }
 
     private func refreshPage() {

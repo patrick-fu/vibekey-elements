@@ -7,7 +7,7 @@ import VibeKeyCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverDelegate {
     private let processStartedAt = Date()
-    private let strings = VibeKeyStrings.current
+    private var strings: VibeKeyStrings { VibeKeyStrings.current }
     private let permissionRecovery = PermissionRecoveryCoordinator()
     private lazy var inputDispatcher = VibeKeyInputDispatcher { [weak self] trigger in
         self?.handleInputTrigger(trigger)
@@ -251,7 +251,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     private func setupPopover() {
         popover.behavior = .transient
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let vc = SettingsViewController(config: config, snapshot: currentSnapshot, strings: strings)
+        let vc = SettingsViewController(
+            config: config,
+            snapshot: currentSnapshot,
+            strings: strings,
+            languagePreference: VibeKeyLocalization.preferredLanguage()
+        )
+        vc.onLanguageChanged = { [weak self] preference in
+            self?.applyLanguagePreference(preference)
+        }
         vc.onConfigurationChanged = { [weak self] newConfig in
             guard let self = self else { return }
             self.cancelInputs()
@@ -358,6 +366,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         let updateMenuItem = NSMenuItem(title: strings[.buttonCheckUpdates], action: #selector(handleCheckForUpdates), keyEquivalent: "")
         updateMenuItem.target = self
         menu.addItem(updateMenuItem)
+
+        let languageMenu = NSMenu()
+        let currentPreference = VibeKeyLocalization.preferredLanguage()
+        let systemLangItem = NSMenuItem(title: strings[.languageSystem], action: #selector(handleSetLanguage(_:)), keyEquivalent: "")
+        systemLangItem.target = self
+        systemLangItem.representedObject = nil
+        systemLangItem.state = currentPreference == nil ? .on : .off
+        languageMenu.addItem(systemLangItem)
+        languageMenu.addItem(NSMenuItem.separator())
+        for language in VibeKeyLanguage.allCases {
+            let item = NSMenuItem(title: language.nativeName, action: #selector(handleSetLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = language
+            item.state = currentPreference == language ? .on : .off
+            languageMenu.addItem(item)
+        }
+        let languageParent = NSMenuItem(title: strings[.language], action: nil, keyEquivalent: "")
+        languageParent.submenu = languageMenu
+        menu.addItem(languageParent)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -587,6 +614,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
         case let .longPressHoldEnd(_, action):
             ActionPerformer.endHold(action)
         }
+    }
+
+    private func applyLanguagePreference(_ preference: VibeKeyLanguage?) {
+        let active = VibeKeyLocalization.setPreferredLanguage(preference)
+        settingsVC?.applyLanguage(VibeKeyStrings(language: active), preference: preference)
+        if let settingsVC, popover.isShown {
+            popover.contentSize = settingsVC.preferredContentSize
+        }
+        updateStatusItemDisplay()
+    }
+
+    @objc private func handleSetLanguage(_ sender: NSMenuItem) {
+        applyLanguagePreference(sender.representedObject as? VibeKeyLanguage)
     }
 
     @objc private func handleQuit() {
