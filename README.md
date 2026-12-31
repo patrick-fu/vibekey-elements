@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="README_zh.md">简体中文</a> · <a href="https://github.com/patrick-fu/vibekey-elements/releases">Releases</a> · <a href="docs/guide.md">Guide</a> · <a href="docs/guide.md#build-from-source">Build</a>
+  <a href="https://patrick-fu.github.io/vibekey-elements/?lang=en">Try online</a> · <a href="README_zh.md">简体中文</a> · <a href="docs/guide.md">Guide</a> · <a href="https://github.com/patrick-fu/vibekey-elements/releases">Releases</a>
 </p>
 
 ## Tap for Return. Hold to paste.
 
-In the menu bar panel, find the middle key <kbd>K2</kbd>. Keep Return for a short press. Choose **⌘V (Paste)** under **Long press**. Hold for 0.2 seconds to paste without adding a line break.
+Open **Controls** in the menu bar panel and select the <kbd>K2</kbd> card on the right. In the editor below, keep Return for a short press and choose **⌘V (Paste)** for a long press. Hold for 0.2 seconds to paste without adding a line break.
 
 <p align="center">
 <picture>
@@ -33,14 +33,14 @@ In the menu bar panel, find the middle key <kbd>K2</kbd>. Keep Return for a shor
 </picture>
 </p>
 
-Choose **Test** and press the middle key or <kbd>2</kbd> on your keyboard. The panel previews the action without typing into the active window. Choose **Done** or close the panel to use the shortcut.
+Choose **Test** and make sure the button now says **Done**. Press the middle key on your AU05, click it in the device image on the left, or press <kbd>2</kbd> on your keyboard to preview the result. Choose **Done** or close the panel to run actions again.
 
 ## More ways to use the AU05
 
 <img align="left" src="docs/images/readme/dial.png" width="54" alt="">
 
 **Read with the dial**<br>
-Turn left to scroll down and right to scroll up. Assign <kbd>⌘</kbd> + <kbd>F</kbd> to the dial press to search the page.
+Turn left to scroll down and right to scroll up. Select the dial press, click the keyboard icon beside **Short press**, record <kbd>⌘</kbd> + <kbd>F</kbd> and save. Press the dial to search the page.
 
 <img align="left" src="docs/images/readme/mic.png" width="54" alt="">
 
@@ -56,13 +56,13 @@ Call [`vibekey hook working`](docs/guide.md#status-lights) at the start of a scr
 
 1. **Install the app.** [Download the DMG](https://github.com/patrick-fu/vibekey-elements/releases/latest/download/VibeKey-Elements-macOS-arm64.dmg), drag VibeKey Elements to Applications and launch it.
 2. **Connect the device.** Plug in the 2.4 GHz receiver and turn on the AU05, or connect it by USB. If you see “Receiver only”, press a key on the device to wake it.
-3. **Grant access.** Allow Input Monitoring and Accessibility when prompted. Click the three keys and dial in the menu bar to start mapping.
+3. **Grant access.** Allow Input Monitoring and Accessibility when prompted. Open **Settings** in the menu bar panel to check both permissions.
 
-Even while disconnected, you can pick a preset, record a shortcut or bind a shell command to a key. Click the gear to set standby and sleep timers or check for updates.
+You can edit mappings offline. Open **Device** to adjust the lights and sleep timers, or **Settings** to change languages and check for updates.
 
 ---
 
 <p align="center">
-  <a href="docs/guide.md#troubleshooting">Troubleshooting</a> · <a href="docs/guide.md#command-line">CLI</a> · <a href="https://github.com/patrick-fu/vibekey-elements/issues">Issues</a> · <a href="LICENSE">MIT</a><br>
+  <a href="docs/guide.md#troubleshooting">Troubleshooting</a> · <a href="docs/guide.md#command-line">CLI</a> · <a href="docs/guide.md#build-from-source">Build</a> · <a href="https://github.com/patrick-fu/vibekey-elements/issues">Issues</a> · <a href="LICENSE">MIT</a><br>
   <sub>Available in English, French and Simplified Chinese</sub>
 </p>

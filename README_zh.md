@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="https://github.com/patrick-fu/vibekey-elements/releases">版本记录</a> · <a href="docs/guide-zh.md">使用指南</a> · <a href="docs/guide-zh.md#从源码构建">从源码构建</a>
+  <a href="https://patrick-fu.github.io/vibekey-elements/?lang=zh">官网试按</a> · <a href="README.md">English</a> · <a href="docs/guide-zh.md">使用指南</a> · <a href="https://github.com/patrick-fu/vibekey-elements/releases">版本记录</a>
 </p>
 
 ## 短按回车，长按粘贴
 
-打开菜单栏面板，找到中键 <kbd>K2</kbd>。保留默认的回车，把长按设为 **⌘V（粘贴）**。按满 0.2 秒就只会粘贴。
+打开菜单栏的「按键」页，选中右侧的 <kbd>K2</kbd> 卡片。下方的短按保留「回车」，长按选 **⌘V（粘贴）**。按满 0.2 秒就能粘贴，不会多出一个换行。
 
 <p align="center">
 <picture>
@@ -33,14 +33,14 @@
 </picture>
 </p>
 
-点 **试按**，按下中键或键盘上的 <kbd>2</kbd>，面板只显示结果。点 **结束** 或关闭面板后，快捷键才会执行。
+点 **试按**，确认按钮已变为 **结束**。按 AU05 的中键、点左侧设备图上的中键，或按键盘上的 <kbd>2</kbd>，都能预览结果。点 **结束** 或关掉面板后，按键会执行绑定的动作。
 
 ## 还有三种用法
 
 <img align="left" src="docs/images/readme/dial.png" width="54" alt="">
 
 **转动旋钮读长文**<br>
-左旋向下滚，右旋向上滚。把「旋钮按下」设为 <kbd>⌘</kbd> + <kbd>F</kbd>，就能随时查找。
+左旋向下滚，右旋向上滚。选中旋钮按下的卡片，点短按旁的键盘图标，录入 <kbd>⌘</kbd> + <kbd>F</kbd> 并保存，即可按下查找。
 
 <img align="left" src="docs/images/readme/mic.png" width="54" alt="">
 
@@ -56,13 +56,13 @@
 
 1. **安装应用**　[下载 DMG](https://github.com/patrick-fu/vibekey-elements/releases/latest/download/VibeKey-Elements-macOS-arm64.dmg)，把 VibeKey Elements 拖到「应用程序」并启动。
 2. **连接 AU05**　插入 2.4 GHz 接收器并打开设备，或用 USB 线连接。如果显示「等待设备响应」，按一下设备上的键唤醒它。
-3. **授予权限**　按提示允许「输入监控」和「辅助功能」。点菜单栏里的三颗键和旋钮图标，开始改键。
+3. **授予权限**　按提示允许「输入监控」和「辅助功能」。点菜单栏图标，在「设置」里确认两项权限都已授予。
 
-离线也能改键。你可以选预设、录制快捷键，或给按键绑定 Shell 命令。点齿轮可以设置待机和休眠时间，或检查更新。
+离线也能改键。打开「设备」调整指示灯和休眠时间，到「设置」切换语言或检查更新。
 
 ---
 
 <p align="center">
-  <a href="docs/guide-zh.md#排障">连接与排障</a> · <a href="docs/guide-zh.md#命令行">命令行</a> · <a href="https://github.com/patrick-fu/vibekey-elements/issues">反馈问题</a> · <a href="LICENSE">MIT 许可证</a><br>
+  <a href="docs/guide-zh.md#排障">排障</a> · <a href="docs/guide-zh.md#命令行">命令行</a> · <a href="docs/guide-zh.md#从源码构建">源码构建</a> · <a href="https://github.com/patrick-fu/vibekey-elements/issues">反馈</a> · <a href="LICENSE">MIT</a><br>
   <sub>应用支持简体中文、英语和法语</sub>
 </p>
