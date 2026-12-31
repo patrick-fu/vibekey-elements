@@ -21,6 +21,73 @@ public struct MappingSlot: Equatable, Hashable, Sendable {
     }
 }
 
+private final class AU05AssetBundleAnchor {}
+
+@MainActor
+public enum AU05HardwareAsset {
+    public static let resourceName = "AU05MoonlightSilver"
+    public static let aspectRatioHeightOverWidth: CGFloat = 1609.0 / 436.0
+    public static var overrideImageURL: URL? {
+        didSet { cachedImage = nil; didResolve = false }
+    }
+
+    private static var didResolve = false
+    private static var cachedImage: NSImage?
+
+    public static var isUsingOfficialPhoto: Bool {
+        moonlightSilverImage() != nil
+    }
+
+    public static func moonlightSilverImage() -> NSImage? {
+        if didResolve { return cachedImage }
+        didResolve = true
+        cachedImage = loadImage()
+        return cachedImage
+    }
+
+    private static func loadImage() -> NSImage? {
+        if let override = overrideImageURL, let img = NSImage(contentsOf: override) {
+            return img
+        }
+
+        // 1. Direct lookup in main bundle (VibeKey Elements.app/Contents/Resources/)
+        if let url = Bundle.main.url(forResource: resourceName, withExtension: "png"),
+           let img = NSImage(contentsOf: url) {
+            return img
+        }
+
+        // 2. Check SwiftPM resource bundle in safe candidate locations without triggering
+        // Bundle.module fatalError if running from a standalone binary.
+        let bundleName = "VibeKeyElements_VibeKeyElementsUI.bundle"
+        var candidates: [URL] = []
+        if let resURL = Bundle.main.resourceURL {
+            candidates.append(resURL.appendingPathComponent(bundleName))
+        }
+        candidates.append(Bundle.main.bundleURL.appendingPathComponent(bundleName))
+        if let execDir = Bundle.main.executableURL?.deletingLastPathComponent() {
+            candidates.append(execDir.appendingPathComponent(bundleName))
+        }
+        candidates.append(Bundle(for: AU05AssetBundleAnchor.self).bundleURL.appendingPathComponent(bundleName))
+
+        for bundleURL in candidates {
+            if let subBundle = Bundle(url: bundleURL),
+               let url = subBundle.url(forResource: resourceName, withExtension: "png"),
+               let img = NSImage(contentsOf: url) {
+                return img
+            }
+        }
+
+        for bundle in Bundle.allBundles + Bundle.allFrameworks {
+            if let url = bundle.url(forResource: resourceName, withExtension: "png"),
+               let img = NSImage(contentsOf: url) {
+                return img
+            }
+        }
+
+        return nil
+    }
+}
+
 enum DS {
     enum Space {
         static let xs: CGFloat = 4
@@ -32,11 +99,11 @@ enum DS {
 
     enum Radius {
         static let card: CGFloat = 14
-        static let chassis: CGFloat = 14
+        static let stage: CGFloat = 10
         static let tray: CGFloat = 9
         static let tile: CGFloat = 8
         static let control: CGFloat = 7
-        static let keycap: CGFloat = 6
+        static let keycap: CGFloat = 5
     }
 
     static func isDark(_ appearance: NSAppearance?) -> Bool {
@@ -67,6 +134,16 @@ enum DS {
     static let cardStroke = adaptive(
         light: NSColor.black.withAlphaComponent(0.085),
         dark: NSColor.white.withAlphaComponent(0.095)
+    )
+
+    static let stageWell = adaptive(
+        light: NSColor(calibratedRed: 0.902, green: 0.912, blue: 0.932, alpha: 1),
+        dark: NSColor(calibratedRed: 0.108, green: 0.113, blue: 0.126, alpha: 1)
+    )
+
+    static let stageWellStroke = adaptive(
+        light: NSColor.black.withAlphaComponent(0.08),
+        dark: NSColor.white.withAlphaComponent(0.08)
     )
 
     static let well = adaptive(
@@ -139,18 +216,26 @@ enum DS {
         dark: NSColor.systemGreen.withAlphaComponent(0.18)
     )
 
-    static let keyOrangeTop = NSColor(calibratedRed: 0.99, green: 0.45, blue: 0.13, alpha: 1)
-    static let keyOrangeBottom = NSColor(calibratedRed: 0.89, green: 0.34, blue: 0.05, alpha: 1)
-    static let keyOrangeLip = NSColor(calibratedRed: 0.67, green: 0.22, blue: 0.03, alpha: 1)
-    static let keyOrangeText = NSColor(calibratedRed: 0.16, green: 0.08, blue: 0.03, alpha: 1)
+    // Authentic Ulanzi AU05 Moonlight Silver anodized aluminum & backlit white key tones
+    static let silverBodyTop = NSColor(calibratedRed: 0.89, green: 0.90, blue: 0.91, alpha: 1)
+    static let silverBodyBottom = NSColor(calibratedRed: 0.79, green: 0.80, blue: 0.82, alpha: 1)
+    static let keyWhiteTop = NSColor(calibratedRed: 0.98, green: 0.98, blue: 0.97, alpha: 1)
+    static let keyWhiteBottom = NSColor(calibratedRed: 0.91, green: 0.91, blue: 0.90, alpha: 1)
+    static let keyWhiteInk = NSColor(calibratedRed: 0.26, green: 0.27, blue: 0.30, alpha: 1)
+    static let warmHalo = NSColor(calibratedRed: 0.98, green: 0.89, blue: 0.70, alpha: 0.85)
+    static let badgeBackdropTop = NSColor(calibratedRed: 0.20, green: 0.21, blue: 0.24, alpha: 1)
+    static let badgeBackdropBottom = NSColor(calibratedRed: 0.13, green: 0.14, blue: 0.16, alpha: 1)
 
-    static let keyIvoryTop = NSColor(calibratedRed: 0.97, green: 0.96, blue: 0.94, alpha: 1)
-    static let keyIvoryBottom = NSColor(calibratedRed: 0.89, green: 0.87, blue: 0.83, alpha: 1)
-    static let keyIvoryLip = NSColor(calibratedRed: 0.70, green: 0.68, blue: 0.63, alpha: 1)
-    static let keyIvoryText = NSColor(calibratedRed: 0.18, green: 0.19, blue: 0.21, alpha: 1)
-
-    static let chassisTop = NSColor(calibratedRed: 0.178, green: 0.188, blue: 0.210, alpha: 1)
-    static let chassisBottom = NSColor(calibratedRed: 0.112, green: 0.118, blue: 0.132, alpha: 1)
+    static func hardwareSymbolName(for control: InputControl) -> String {
+        switch control {
+        case .topButton: return "mic"
+        case .middleButton: return "checkmark.circle"
+        case .bottomButton: return "xmark.circle"
+        case .knobPress: return "dial.medium"
+        case .knobLeft: return "arrow.counterclockwise"
+        case .knobRight: return "arrow.clockwise"
+        }
+    }
 
     static func symbolImage(
         _ name: String,
@@ -160,6 +245,37 @@ enum DS {
         let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(config)
+    }
+
+    static func drawTintedSymbol(
+        _ name: String,
+        in rect: NSRect,
+        pointSize: CGFloat,
+        weight: NSFont.Weight = .medium,
+        color: NSColor,
+        appearance: NSAppearance?
+    ) {
+        guard let img = symbolImage(name, pointSize: pointSize, weight: weight) else { return }
+        var resolved = color
+        appearance?.performAsCurrentDrawingAppearance {
+            resolved = color.usingColorSpace(.deviceRGB) ?? color
+        }
+        let tinted = NSImage(size: img.size)
+        tinted.lockFocus()
+        let r = NSRect(origin: .zero, size: img.size)
+        img.draw(in: r)
+        resolved.set()
+        r.fill(using: .sourceIn)
+        tinted.unlockFocus()
+        let scale = min(rect.width / max(1, img.size.width), rect.height / max(1, img.size.height), 1.0)
+        let w = img.size.width * scale
+        let h = img.size.height * scale
+        tinted.draw(in: NSRect(
+            x: round(rect.midX - w / 2),
+            y: round(rect.midY - h / 2),
+            width: w,
+            height: h
+        ))
     }
 
     static func actionName(_ action: ActionConfig, long: Bool, strings: VibeKeyStrings) -> String {
@@ -340,6 +456,7 @@ final class HairlineDivider: NSView {
     }
 }
 
+/// Faithful miniature badge depicting the slim vertical Ulanzi AU05 Moonlight Silver bar.
 final class AU05AppBadgeView: NSView {
     override var isFlipped: Bool { true }
 
@@ -347,57 +464,58 @@ final class AU05AppBadgeView: NSView {
         let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
         let radius = rect.width * 0.24
         let body = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
-        NSGradient(starting: DS.chassisTop, ending: DS.chassisBottom)?.draw(in: body, angle: 90)
+        NSGradient(starting: DS.badgeBackdropTop, ending: DS.badgeBackdropBottom)?.draw(in: body, angle: 90)
         NSColor.white.withAlphaComponent(0.14).setStroke()
         body.lineWidth = 0.75
         body.stroke()
 
-        let keyW = rect.width * 0.24
-        let keyH = rect.height * 0.21
-        let keyX = rect.minX + rect.width * 0.14
-        let keyGap = rect.height * 0.06
-        let startY = rect.minY + (rect.height - (keyH * 3 + keyGap * 2)) / 2
+        // Slim vertical Moonlight Silver bar centered inside squircle
+        let barH = rect.height * 0.80
+        let barW = max(7, round(barH / 3.45))
+        let barRect = NSRect(
+            x: round(rect.midX - barW / 2),
+            y: round(rect.midY - barH / 2),
+            width: barW,
+            height: barH
+        )
+        let barPath = NSBezierPath(roundedRect: barRect, xRadius: 2.0, yRadius: 2.0)
+        NSGradient(starting: DS.silverBodyTop, ending: DS.silverBodyBottom)?.draw(in: barPath, angle: 90)
 
-        for i in 0..<3 {
-            let kr = NSRect(x: keyX, y: startY + CGFloat(i) * (keyH + keyGap), width: keyW, height: keyH)
-            let kp = NSBezierPath(roundedRect: kr, xRadius: 2.0, yRadius: 2.0)
-            if i == 0 {
-                NSGradient(starting: DS.keyOrangeTop, ending: DS.keyOrangeBottom)?.draw(in: kp, angle: 90)
-            } else {
-                NSGradient(starting: DS.keyIvoryTop, ending: DS.keyIvoryBottom)?.draw(in: kp, angle: 90)
-            }
-        }
-
-        let dialD = rect.width * 0.42
+        // Subtle warm backlit dial circle in upper section
+        let dialD = barW * 0.78
         let dialRect = NSRect(
-            x: rect.maxX - dialD - rect.width * 0.12,
-            y: rect.midY - dialD / 2,
+            x: barRect.midX - dialD / 2,
+            y: barRect.minY + barH * 0.20,
             width: dialD,
             height: dialD
         )
+        let halo = NSBezierPath(ovalIn: dialRect.insetBy(dx: -0.7, dy: -0.7))
+        DS.warmHalo.withAlphaComponent(0.7).setFill()
+        halo.fill()
         let dial = NSBezierPath(ovalIn: dialRect)
-        NSGradient(
-            starting: NSColor(calibratedWhite: 0.92, alpha: 1),
-            ending: NSColor(calibratedWhite: 0.56, alpha: 1)
-        )?.draw(in: dial, angle: 45)
-        NSColor.black.withAlphaComponent(0.35).setStroke()
-        dial.lineWidth = 0.6
+        NSColor(calibratedWhite: 0.90, alpha: 1).setFill()
+        dial.fill()
+        NSColor.black.withAlphaComponent(0.18).setStroke()
+        dial.lineWidth = 0.5
         dial.stroke()
 
-        let notch = NSBezierPath()
-        let cx = dialRect.midX
-        let cy = dialRect.midY
-        let r = dialD / 2
-        let angle = -CGFloat.pi / 4
-        notch.move(to: NSPoint(x: cx + cos(angle) * r * 0.35, y: cy + sin(angle) * r * 0.35))
-        notch.line(to: NSPoint(x: cx + cos(angle) * r * 0.78, y: cy + sin(angle) * r * 0.78))
-        notch.lineWidth = 1.4
-        notch.lineCapStyle = .round
-        NSColor(calibratedWhite: 0.16, alpha: 0.85).setStroke()
-        notch.stroke()
+        // 3 vertical backlit white square keys in lower section
+        let keySize = barW * 0.56
+        let keyX = barRect.midX - keySize / 2
+        let keyYs: [CGFloat] = [0.47, 0.635, 0.80]
+        for ny in keyYs {
+            let kr = NSRect(x: keyX, y: barRect.minY + barH * ny, width: keySize, height: keySize)
+            let kp = NSBezierPath(roundedRect: kr, xRadius: 0.9, yRadius: 0.9)
+            DS.keyWhiteTop.setFill()
+            kp.fill()
+            DS.warmHalo.withAlphaComponent(0.65).setStroke()
+            kp.lineWidth = 0.45
+            kp.stroke()
+        }
     }
 }
 
+/// Hardware-faithful miniature badge for the Inspector header and control callouts.
 final class MiniControlBadge: NSView {
     override var isFlipped: Bool { true }
     var control: InputControl = .topButton { didSet { needsDisplay = true } }
@@ -405,45 +523,61 @@ final class MiniControlBadge: NSView {
     override func draw(_ dirtyRect: NSRect) {
         switch control {
         case .topButton, .middleButton, .bottomButton:
-            let orange = control == .topButton
             let outer = bounds.insetBy(dx: 0.5, dy: 0.5)
-            let lip = NSBezierPath(roundedRect: outer, xRadius: 4.5, yRadius: 4.5)
-            (orange ? DS.keyOrangeLip : DS.keyIvoryLip).setFill()
-            lip.fill()
+            let cap = NSBezierPath(roundedRect: outer, xRadius: 5, yRadius: 5)
+            NSGradient(starting: DS.keyWhiteTop, ending: DS.keyWhiteBottom)?.draw(in: cap, angle: 90)
+            NSColor.black.withAlphaComponent(0.18).setStroke()
+            cap.lineWidth = 0.75
+            cap.stroke()
 
-            let faceRect = NSRect(x: outer.minX, y: outer.minY, width: outer.width, height: outer.height - 1.5)
-            let face = NSBezierPath(roundedRect: faceRect, xRadius: 4, yRadius: 4)
-            NSGradient(
-                starting: orange ? DS.keyOrangeTop : DS.keyIvoryTop,
-                ending: orange ? DS.keyOrangeBottom : DS.keyIvoryBottom
-            )?.draw(in: face, angle: 90)
-            NSColor.black.withAlphaComponent(0.16).setStroke()
-            lip.lineWidth = 0.6
-            lip.stroke()
+            // Concave circular inner dish matching real AU05 keycaps
+            let dishD = min(outer.width, outer.height) - 4.5
+            let dish = NSBezierPath(ovalIn: NSRect(
+                x: outer.midX - dishD / 2,
+                y: outer.midY - dishD / 2,
+                width: dishD,
+                height: dishD
+            ))
+            NSColor.black.withAlphaComponent(0.05).setStroke()
+            dish.lineWidth = 0.6
+            dish.stroke()
 
-            let attr: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedSystemFont(ofSize: 9.5, weight: .semibold),
-                .foregroundColor: orange ? DS.keyOrangeText : DS.keyIvoryText
-            ]
-            let s = NSAttributedString(string: control.displayLabel, attributes: attr)
-            let sz = s.size()
-            s.draw(at: NSPoint(x: round((bounds.width - sz.width) / 2), y: round((faceRect.height - sz.height) / 2)))
+            let symName = DS.hardwareSymbolName(for: control)
+            DS.drawTintedSymbol(
+                symName,
+                in: outer.insetBy(dx: 4, dy: 4),
+                pointSize: 10.5,
+                weight: .semibold,
+                color: DS.keyWhiteInk,
+                appearance: effectiveAppearance
+            )
 
         case .knobPress:
             let d = min(bounds.width, bounds.height) - 2
             let circle = NSRect(x: (bounds.width - d) / 2, y: (bounds.height - d) / 2, width: d, height: d)
+            let halo = NSBezierPath(ovalIn: circle.insetBy(dx: -0.75, dy: -0.75))
+            DS.warmHalo.withAlphaComponent(0.55).setStroke()
+            halo.lineWidth = 1.2
+            halo.stroke()
+
             let face = NSBezierPath(ovalIn: circle)
-            NSGradient(
-                starting: NSColor(calibratedWhite: 0.93, alpha: 1),
-                ending: NSColor(calibratedWhite: 0.58, alpha: 1)
-            )?.draw(in: face, angle: 50)
-            NSColor.black.withAlphaComponent(0.28).setStroke()
+            NSGradient(starting: DS.silverBodyTop, ending: DS.silverBodyBottom)?.draw(in: face, angle: 55)
+            NSColor.black.withAlphaComponent(0.24).setStroke()
             face.lineWidth = 0.7
             face.stroke()
 
-            let dot = NSBezierPath(ovalIn: NSRect(x: circle.midX - 2, y: circle.midY - 2, width: 4, height: 4))
-            NSColor(calibratedWhite: 0.22, alpha: 0.9).setFill()
-            dot.fill()
+            // 4 signature diagonal ticks of the AU05 dial
+            let cx = circle.midX, cy = circle.midY, r = d / 2
+            for deg in [45.0, 135.0, 225.0, 315.0] {
+                let rad = CGFloat(deg * .pi / 180.0)
+                let tick = NSBezierPath()
+                tick.move(to: NSPoint(x: cx + cos(rad) * r * 0.56, y: cy + sin(rad) * r * 0.56))
+                tick.line(to: NSPoint(x: cx + cos(rad) * r * 0.80, y: cy + sin(rad) * r * 0.80))
+                tick.lineWidth = 0.9
+                tick.lineCapStyle = .round
+                NSColor(calibratedWhite: 0.30, alpha: 0.75).setStroke()
+                tick.stroke()
+            }
 
         case .knobLeft, .knobRight:
             let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
@@ -454,20 +588,14 @@ final class MiniControlBadge: NSView {
             pill.lineWidth = 0.75
             pill.stroke()
 
-            let name = control == .knobLeft ? "arrow.counterclockwise" : "arrow.clockwise"
-            if let img = DS.symbolImage(name, pointSize: 10.5, weight: .semibold) {
-                let tinted = img.copy() as! NSImage
-                tinted.isTemplate = true
-                let sz = NSSize(width: 12, height: 12)
-                let drawRect = NSRect(
-                    x: round((bounds.width - sz.width) / 2),
-                    y: round((bounds.height - sz.height) / 2),
-                    width: sz.width,
-                    height: sz.height
-                )
-                NSColor.secondaryLabelColor.set()
-                tinted.draw(in: drawRect)
-            }
+            DS.drawTintedSymbol(
+                DS.hardwareSymbolName(for: control),
+                in: rect.insetBy(dx: 3.5, dy: 3.5),
+                pointSize: 10.5,
+                weight: .semibold,
+                color: .secondaryLabelColor,
+                appearance: effectiveAppearance
+            )
         }
     }
 }

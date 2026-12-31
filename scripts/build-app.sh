@@ -25,7 +25,10 @@ rm -rf "$bundle" 2>/dev/null || python3 -c "import shutil, os; os.path.exists('$
 mkdir -p "$bundle/Contents/MacOS"
 mkdir -p "$bundle/Contents/Resources"
 mkdir -p "$bundle/Contents/Frameworks"
-cp Resources/VibeKey.icns Resources/*Template*.png "$bundle/Contents/Resources/"
+cp Resources/VibeKey.icns Resources/*Template*.png Resources/AU05MoonlightSilver.png "$bundle/Contents/Resources/"
+if [ -d "$bin_dir/VibeKeyElements_VibeKeyElementsUI.bundle" ]; then
+  cp -R "$bin_dir/VibeKeyElements_VibeKeyElementsUI.bundle" "$bundle/Contents/Resources/"
+fi
 
 cp "$binary" "$bundle/Contents/MacOS/VibeKeyElements"
 chmod +x "$bundle/Contents/MacOS/VibeKeyElements"

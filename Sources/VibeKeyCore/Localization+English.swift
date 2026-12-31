@@ -200,6 +200,7 @@ extension VibeKeyLocalization {
         case .tabSettings: return "Settings"
         case .turnAction: return "Turn action"
         case .deckIdleHint: return "Select a control to edit, or press AU05"
+        case .deckOfflineHint: return "Select any control to edit mappings"
         case .deckTestHint: return "Press AU05, click keycaps, or use 1–3, Space, ←/→"
         case .testSafeBadge: return "Dry run"
         case .hardwareUnavailableHint: return "Hardware controls unlock when the AU05 is awake"

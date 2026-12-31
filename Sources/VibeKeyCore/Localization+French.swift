@@ -202,6 +202,7 @@ extension VibeKeyLocalization {
         case .tabSettings: return "Réglages"
         case .turnAction: return "Action de rotation"
         case .deckIdleHint: return "Sélectionnez une touche ou appuyez sur l’AU05"
+        case .deckOfflineHint: return "Sélectionnez une commande pour modifier son action"
         case .deckTestHint: return "Utilisez l’AU05, les touches ou 1–3, Espace, ←/→"
         case .testSafeBadge: return "Simulation"
         case .hardwareUnavailableHint: return "Les réglages matériels s’activent au réveil de l’AU05"

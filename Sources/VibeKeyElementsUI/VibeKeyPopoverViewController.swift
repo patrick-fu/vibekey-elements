@@ -412,9 +412,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
         self.isPowerSaving = nextPowerSaving
 
         if !isDeviceAvailable {
-            if !snapshot.isConnected || snapshot.isDeviceOn == false {
-                setTesting(false)
-            }
+            setTesting(false)
             clearPending()
             writeFailure = nil
             hardwareConfirmAction = nil

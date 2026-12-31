@@ -28,7 +28,10 @@ let package = Package(
         .target(
             name: "VibeKeyElementsUI",
             dependencies: ["VibeKeyCore"],
-            path: "Sources/VibeKeyElementsUI"
+            path: "Sources/VibeKeyElementsUI",
+            resources: [
+                .copy("Resources/AU05MoonlightSilver.png")
+            ]
         ),
         .executableTarget(
             name: "VibeKeyElementsApp",

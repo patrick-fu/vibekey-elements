@@ -491,6 +491,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case tabSettings
     case turnAction
     case deckIdleHint
+    case deckOfflineHint
     case deckTestHint
     case testSafeBadge
     case hardwareUnavailableHint

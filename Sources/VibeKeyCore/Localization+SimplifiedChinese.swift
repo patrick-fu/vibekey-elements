@@ -201,6 +201,7 @@ extension VibeKeyLocalization {
         case .tabSettings: return "设置"
         case .turnAction: return "旋转动作"
         case .deckIdleHint: return "点选按键编辑，或直接按 AU05 预览"
+        case .deckOfflineHint: return "点选任意控件即可编辑映射"
         case .deckTestHint: return "按设备、点键帽，或按 1–3、空格、←/→ 试按"
         case .testSafeBadge: return "仅预览"
         case .hardwareUnavailableHint: return "唤醒并连接 AU05 后可调节硬件参数"
