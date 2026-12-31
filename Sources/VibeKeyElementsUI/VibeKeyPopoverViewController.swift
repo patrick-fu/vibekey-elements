@@ -12,6 +12,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
     public static let defaultWidth: CGFloat = 508
     public static let minPopoverHeight: CGFloat = 420
     public static let maxPopoverHeight: CGFloat = 680
+    private static let headerHeight: CGFloat = 56
 
     private static let testKeys: [UInt16: InputControl] = [
         18: .topButton, 19: .middleButton, 20: .bottomButton,
@@ -44,6 +45,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
     public private(set) var permissionReports: [VibeKeyPermissionReport]
 
     private var customWidth: CGFloat?
+    private var lastBodyContentHeight: CGFloat = 0
     private var editorMode: InlineEditorMode?
     private var editorDraft: String = ""
     private var editorValidationError: String?
@@ -192,6 +194,11 @@ public final class VibeKeyPopoverViewController: NSViewController {
         super.viewWillAppear()
         refreshPermissions()
         installKeyMonitor()
+    }
+
+    override public func viewDidLayout() {
+        super.viewDidLayout()
+        layoutViewport(preserveScroll: true, priorOffset: scrollView.contentView.bounds.minY, forceScrollUpdate: false)
     }
 
     override public func viewWillDisappear() {
@@ -898,8 +905,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
         let width = activeWidth
         let priorOffset = preserveScroll ? scrollView.contentView.bounds.minY : 0
 
-        let headerH: CGFloat = 56
-        headerBar.frame = NSRect(x: 0, y: 0, width: width, height: headerH)
+        let headerH = Self.headerHeight
         headerBar.configure(
             snapshot: currentSnapshot,
             isPowerSaving: isPowerSaving,
@@ -909,7 +915,6 @@ public final class VibeKeyPopoverViewController: NSViewController {
             hasMissingPermissions: permissionReports.contains(where: \.needsAttention),
             strings: strings
         )
-        headerDivider.frame = NSRect(x: 0, y: headerH, width: width, height: 1)
 
         // Rebuild body document cleanly for active tab
         bodyDocument.subviews.forEach { $0.removeFromSuperview() }
@@ -953,6 +958,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
         }
 
         let bodyContentHeight = y + DS.Space.md + 2
+        lastBodyContentHeight = bodyContentHeight
         let desiredTotalHeight = headerH + 1 + bodyContentHeight
         let screenHeight = (view.window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 760
         let clampedHeight = min(max(desiredTotalHeight, Self.minPopoverHeight), Self.maxPopoverHeight, screenHeight - 48)
@@ -963,13 +969,56 @@ public final class VibeKeyPopoverViewController: NSViewController {
             onPreferredSizeChanged?(nextSize)
         }
 
-        rootContainer.frame.size = nextSize
-        let scrollH = max(100, nextSize.height - headerH - 1)
-        scrollView.frame = NSRect(x: 0, y: headerH + 1, width: width, height: scrollH)
-        bodyDocument.frame = NSRect(x: 0, y: 0, width: width, height: max(scrollH, bodyContentHeight))
+        // Only size rootContainer directly when unhosted; a live NSPopover owns its content view frame.
+        if rootContainer.superview == nil {
+            rootContainer.frame.size = nextSize
+        }
+        layoutViewport(preserveScroll: preserveScroll, priorOffset: priorOffset, forceScrollUpdate: true)
+    }
 
-        let clampedScroll = min(priorOffset, max(0, bodyDocument.frame.height - scrollH))
-        bodyDocument.scroll(NSPoint(x: 0, y: clampedScroll))
+    private func layoutViewport(preserveScroll: Bool, priorOffset: CGFloat, forceScrollUpdate: Bool) {
+        let hostedSize = rootContainer.superview != nil && rootContainer.bounds.width > 0 && rootContainer.bounds.height > 0
+            ? rootContainer.bounds.size
+            : preferredContentSize
+        let viewportW = hostedSize.width > 0 ? hostedSize.width : activeWidth
+        let viewportH = hostedSize.height > 0 ? hostedSize.height : preferredContentSize.height
+        let headerH = Self.headerHeight
+
+        let nextHeaderFrame = NSRect(x: 0, y: 0, width: viewportW, height: headerH)
+        if headerBar.frame != nextHeaderFrame {
+            headerBar.frame = nextHeaderFrame
+        }
+        let nextDividerFrame = NSRect(x: 0, y: headerH, width: viewportW, height: 1)
+        if headerDivider.frame != nextDividerFrame {
+            headerDivider.frame = nextDividerFrame
+        }
+
+        let scrollH = max(100, viewportH - headerH - 1)
+        let nextScrollFrame = NSRect(x: 0, y: headerH + 1, width: viewportW, height: scrollH)
+        let scrollFrameChanged = scrollView.frame != nextScrollFrame
+        if scrollFrameChanged {
+            scrollView.frame = nextScrollFrame
+        }
+
+        let docH = max(scrollH, lastBodyContentHeight)
+        let nextDocFrame = NSRect(x: 0, y: 0, width: viewportW, height: docH)
+        let docFrameChanged = bodyDocument.frame != nextDocFrame
+        if docFrameChanged {
+            bodyDocument.frame = nextDocFrame
+        }
+
+        let maxScroll = max(0, docH - scrollH)
+        if forceScrollUpdate {
+            let clampedScroll = preserveScroll ? max(0, min(priorOffset, maxScroll)) : 0
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: clampedScroll))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        } else if scrollFrameChanged || docFrameChanged {
+            let currentY = scrollView.contentView.bounds.minY
+            if currentY > maxScroll {
+                scrollView.contentView.scroll(to: NSPoint(x: 0, y: maxScroll))
+            }
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
     }
 
     private func buildControlsTab(at startY: CGFloat, x: CGFloat, width: CGFloat) -> CGFloat {

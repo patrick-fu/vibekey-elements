@@ -324,14 +324,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUStandardUserDriverD
     private func showPopover(relativeTo button: NSStatusBarButton) {
         guard let settingsVC else { return }
         settingsVC.updateState(config: config, snapshot: currentSnapshot, isPowerSaving: VibeKeyHIDManager.shared.isPowerSaving)
-        if popover.contentViewController == nil {
-            _ = settingsVC.view
-            popover.contentViewController = settingsVC
-        } else {
+        let hadLoadedView = settingsVC.isViewLoaded
+        // Detach before re-showing so AppKit discards the last-closed popover frame size.
+        popover.contentViewController = nil
+        _ = settingsVC.view
+        if hadLoadedView {
             settingsVC.showHome()
         }
+        popover.contentViewController = settingsVC
         popover.contentSize = settingsVC.preferredContentSize
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        if popover.contentSize != settingsVC.preferredContentSize {
+            popover.contentSize = settingsVC.preferredContentSize
+        }
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 
