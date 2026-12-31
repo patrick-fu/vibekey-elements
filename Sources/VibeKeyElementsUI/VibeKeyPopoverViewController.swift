@@ -307,7 +307,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
     public func selectTab(_ tab: Tab) {
         guard tab != activeTab else { return }
         if tab != .controls {
-            setTesting(false)
+            resetPressFeedback()
             editorMode = nil
             showPressHelp = false
         }
@@ -412,15 +412,15 @@ public final class VibeKeyPopoverViewController: NSViewController {
         guard self.config != config || currentSnapshot != snapshot || self.isPowerSaving != nextPowerSaving else {
             return
         }
-        if self.config != config {
-            trialDispatcher.cancelAll()
-        }
+        let configurationChanged = self.config != config
         self.config = config
         self.currentSnapshot = snapshot
         self.isPowerSaving = nextPowerSaving
 
+        if configurationChanged || !isDeviceAvailable {
+            resetPressFeedback()
+        }
         if !isDeviceAvailable {
-            setTesting(false)
             clearPending()
             writeFailure = nil
             hardwareConfirmAction = nil
@@ -458,6 +458,13 @@ public final class VibeKeyPopoverViewController: NSViewController {
     public func setTesting(_ enabled: Bool) {
         let target = enabled && canEnterTesting
         guard target != isTesting else { return }
+        resetPressFeedback()
+        isTesting = target
+        onTestChanged?()
+    }
+
+    // Losing a key-up must cancel a pending press without re-enabling system actions.
+    private func resetPressFeedback() {
         trialDispatcher.cancelAll()
         pressedControls.removeAll()
         activeFlashControl = nil
@@ -466,12 +473,10 @@ public final class VibeKeyPopoverViewController: NSViewController {
         lastReadoutIsLive = false
         flashResetTimer?.invalidate()
         flashResetTimer = nil
-        isTesting = target
-        onTestChanged?()
     }
 
     public func tryPress(_ control: InputControl, _ phase: ButtonPhase) {
-        guard isTesting else { return }
+        guard isTesting, activeTab == .controls, canEnterTesting else { return }
         updatePhysicalPressVisual(control: control, phase: phase)
         trialDispatcher.handle(control: control, phase: phase, configuration: config)
     }
@@ -731,7 +736,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
         if permissionReports != reports {
             permissionReports = reports
             if reports.contains(where: \.needsAttention) {
-                setTesting(false)
+                resetPressFeedback()
             }
             if isViewLoaded {
                 renderAll(preserveScroll: true)
@@ -804,13 +809,13 @@ public final class VibeKeyPopoverViewController: NSViewController {
             renderAll(preserveScroll: true)
             return true
         }
+        if activeTab != .controls {
+            selectTab(.controls)
+            return true
+        }
         if isTesting {
             setTesting(false)
             renderAll(preserveScroll: true)
-            return true
-        }
-        if activeTab != .controls {
-            selectTab(.controls)
             return true
         }
         return false
@@ -881,7 +886,7 @@ public final class VibeKeyPopoverViewController: NSViewController {
 
             // Guard test hotkeys so typing in text fields never triggers virtual presses
             let isTypingInField = (window.firstResponder is NSText) || (window.firstResponder is ShortcutRecorderField)
-            guard self.isTesting,
+            guard self.isTesting, self.activeTab == .controls, self.canEnterTesting,
                   !isTypingInField,
                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   let key = Self.testKeys[event.keyCode] else {
@@ -911,13 +916,16 @@ public final class VibeKeyPopoverViewController: NSViewController {
             isPowerSaving: isPowerSaving,
             isAvailable: isDeviceAvailable,
             deviceState: deviceState,
+            isTesting: isTesting,
             activeTab: activeTab,
             hasMissingPermissions: permissionReports.contains(where: \.needsAttention),
             strings: strings
         )
 
-        // Rebuild body document cleanly for active tab
-        bodyDocument.subviews.forEach { $0.removeFromSuperview() }
+        // Detaching the inspector resigns first responder and stops shortcut capture.
+        for child in bodyDocument.subviews where activeTab != .controls || child !== inspectorView {
+            child.removeFromSuperview()
+        }
 
         let horizontalInset: CGFloat = DS.Space.lg
         let contentW = width - horizontalInset * 2
@@ -1072,7 +1080,9 @@ public final class VibeKeyPopoverViewController: NSViewController {
             validationError: editorValidationError
         )
         inspectorView.frame = NSRect(x: x, y: y, width: width, height: inspectorH)
-        bodyDocument.addSubview(inspectorView)
+        if inspectorView.superview == nil {
+            bodyDocument.addSubview(inspectorView)
+        }
         y += inspectorH + 10
 
         // 3. Quick Audio Dock / Offline Connection Recovery Card
@@ -1336,11 +1346,14 @@ private final class HeaderBarView: NSView {
         isPowerSaving: Bool,
         isAvailable: Bool,
         deviceState: L10nKey,
+        isTesting: Bool,
         activeTab: VibeKeyPopoverViewController.Tab,
         hasMissingPermissions: Bool,
         strings: VibeKeyStrings
     ) {
-        if isAvailable {
+        if isTesting {
+            statusDotColor = DS.accentInk
+        } else if isAvailable {
             statusDotColor = snapshot.isStandby ? .systemOrange : .systemGreen
         } else if isPowerSaving {
             statusDotColor = .systemOrange
@@ -1348,7 +1361,8 @@ private final class HeaderBarView: NSView {
             statusDotColor = .tertiaryLabelColor
         }
 
-        statusLabel.stringValue = strings[deviceState]
+        statusLabel.stringValue = isTesting ? strings[.testSafeBadge] : strings[deviceState]
+        statusLabel.textColor = isTesting ? DS.accentInk : .secondaryLabelColor
         statusLabel.toolTip = strings[.deviceName] + " · " + strings[deviceState]
 
         if let battery = snapshot.battery, isAvailable {

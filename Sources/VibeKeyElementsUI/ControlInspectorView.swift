@@ -48,6 +48,14 @@ final class ControlInspectorView: NSView {
         draftText: String,
         validationError: String?
     ) -> CGFloat {
+        if superview != nil, frame.width == width, self.strings == strings,
+           self.selectedControl == selectedControl, self.editorMode == editorMode,
+           self.showPressHelp == showPressHelp, self.draftText == draftText,
+           self.config.action(for: selectedControl) == config.action(for: selectedControl),
+           self.config.longPressAction(for: selectedControl) == config.longPressAction(for: selectedControl) {
+            return computedHeight
+        }
+
         self.config = config
         self.strings = strings
         self.selectedControl = selectedControl

@@ -95,7 +95,7 @@ final class HardwareDeckView: NSView {
         hardwareStage.configure(
             selectedControl: selectedControl,
             isAvailable: isAvailable,
-            isTesting: isTesting,
+            isTesting: isTesting && canTest,
             micEnabled: snapshot.micEnabled,
             ledMode: config.ledMode,
             strings: strings
@@ -164,7 +164,7 @@ final class HardwareDeckView: NSView {
             readoutLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: lastReadoutIsLive ? .medium : .regular)
             readoutLabel.toolTip = lastReadout
             liveDot.dotColor = lastReadoutIsLive ? DS.accentInk : .systemGreen
-        } else if isTesting {
+        } else if isTesting && canTest {
             let hint = strings[.deckTestHint]
             readoutLabel.stringValue = hint
             readoutLabel.textColor = DS.accentInk

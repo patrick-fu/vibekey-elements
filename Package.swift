@@ -43,6 +43,10 @@ let package = Package(
             path: "Sources/VibeKeyElementsApp"
         ),
         .testTarget(
+            name: "VibeKeyElementsUITests",
+            dependencies: ["VibeKeyCore", "VibeKeyElementsUI"]
+        ),
+        .testTarget(
             name: "VibeKeyCoreTests",
             dependencies: ["VibeKeyCore"],
             path: "Tests/VibeKeyCoreTests"
